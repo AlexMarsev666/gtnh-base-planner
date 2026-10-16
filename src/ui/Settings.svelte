@@ -42,6 +42,7 @@
   import { hatchKeyAt, hatchTierOptions, hatchTierRows, unmatchedHatchTiers } from './hatchTierRows';
   import { build, mergeColors } from './pipeline';
   import SelectRow from './SelectRow.svelte';
+  import { exportMachineSchematic } from './schematicExport';
   import { copyShareLink, downloadJson, openJsonFile, shareFallback } from './session';
   import { addPlanToSite } from './siteCommands';
 
@@ -387,6 +388,14 @@
       {/if}
       <li class="row">
         <button class="link" onclick={downloadJson}>{t.downloadJson}</button>
+      </li>
+      <li class="row">
+        <button
+          class="link"
+          title={t.schematic.exportHint}
+          data-testid="export-schematic"
+          onclick={exportMachineSchematic}>{t.schematic.export}</button
+        >
       </li>
       <li class="row">
         <button class="link" onclick={() => fileInput?.click()}>{t.uploadJson}</button>

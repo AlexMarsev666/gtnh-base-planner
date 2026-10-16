@@ -598,6 +598,36 @@ export const t = {
     },
   },
 
+  // Schematic export (Schematica, .minecraft/schematics)
+  schematic: {
+    export: 'Export .schematic',
+    exportHint: 'Save what is shown as a Schematica schematic (put the file in .minecraft/schematics/)',
+    saved: (file: string) => `Saved ${file}. Put it in .minecraft/schematics/ and load it with Schematica.`,
+    savedWithWarnings: (file: string) =>
+      `Saved ${file} (put it in .minecraft/schematics/), with these changes:`,
+    failed: 'Could not create the .schematic file.',
+    nothing: 'There is nothing built to export yet.',
+    pending: 'Pipes are still being routed: the file holds what is shown.',
+    stale: 'The file holds the previous build (still updating).',
+    staleSite: 'The latest edit could not be built: the file holds the last good build.',
+    noPipes: 'No pipes or cables are shown (switched off, or none routed), so the file has none.',
+    warning: {
+      block: (n: number, name: string) => `${n} × ${name}: no in-game block is known, placed as stone.`,
+      meta: (n: number, name: string) =>
+        `${n} × ${name} could not be stored (a .schematic holds block meta up to 255), placed as stone.`,
+      tooManyBlocks: (n: number) =>
+        `${n} ${n === 1 ? 'block' : 'blocks'} placed as stone: a .schematic names at most 255 different blocks.`,
+      controller: (n: number, name: string) => `${n} × ${name}: no machine id is known, placed as stone.`,
+      hatch: (n: number, kind: string, tier: string) =>
+        `${n} ${kind} ${n === 1 ? 'hatch' : 'hatches'} at ${tier}: GT has no such hatch, placed as its casing.`,
+      hatchTier: (n: number, kind: string, from: string, to: string) =>
+        `${n} ${kind} ${n === 1 ? 'hatch' : 'hatches'} at ${from}: GT has none at that tier, placed at ${to}.`,
+      glass: (needed: string, used: string) =>
+        `The energy hatches need ${needed} glass, but ${used} is the strongest there is: used ${used}.`,
+      empty: 'The scene is empty: the file holds a single air block.',
+    },
+  },
+
   hatchKinds: HATCH_KIND_NAMES,
 };
 

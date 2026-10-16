@@ -63,7 +63,7 @@ It is a layout tool, not a recipe or production-chain calculator. Structures fol
   see-through, a hatch shows the casing it replaces with its own overlay), flat colours when they cannot load,
   with the build's width and depth measured beside it.
 - **Stats line**: units, unique blocks, shared walls, hatches and how many blocks sharing saves.
-- **Save and share**: autosave in the browser, JSON download/upload, and share links.
+- **Save and share**: autosave in the browser, JSON download/upload, share links, and a `.schematic` export for Schematica (see below).
 - **Templates** (the TEMPLATE view): several groups of multiblocks on a bounded ground area (30 × 30 by default, up to 256 × 256), joined by
   links that each carry one item, fluid or EU. Every group gets the hatches for the resources it takes or gives (see below), pipes are
   routed between groups and to input/output ports on the template edges, and animated arrows show which way each
@@ -83,7 +83,7 @@ It is a layout tool, not a recipe or production-chain calculator. Structures fol
    the tier, Mirror, Shared walls, Share maintenance and Share energy, and Hatch tiers, and Connect from below (hatches facing down, pipes in a trench
    under the build).
 4. Drag to orbit, scroll or pinch to zoom, right-drag to pan, double-click to reset. Click a block to select its unit.
-5. Copy a share link, or download the plan as JSON.
+5. Copy a share link, download the plan as JSON, or export it as a `.schematic` (Settings, Plan).
 
 The planner checks layout rules for the transcribed structure only. It is not a full in-game build validation.
 
@@ -163,6 +163,28 @@ back). ARRANGE, NEAT and OPTIMIZE stay in the template panel for later. Storages
 through; product drains become output ports, trash drains void ports. Thaumcraft aspect flows are left out.
 Odd values in an export do not stop the import: control characters in names are replaced, machine counts are
 clamped and impossible rates are dropped, and the dialog says how many values were adjusted.
+
+## Schematic export
+
+"Export .schematic" (Settings in the machine view, the template panel in the TEMPLATE view) saves what is shown as a
+`.schematic` for [Schematica](https://github.com/GTNewHorizons/Schematica), which GT:NH 2.9.0-RC-2 ships (the format is
+MCEdit's, because the pack has no Litematica). Put the file in `.minecraft/schematics/`, load it in game and build from the
+hologram; the check in game is yours, the planner has no game to test against.
+
+- **Blocks**: every casing, coil, frame and glass is its in-game block (the registry name and meta come from the game dump, see
+  [`tools/game-dump`](tools/game-dump/README.md)). The planner's glass stand-in is Borosilicate Glass at the plan's glass tier
+  (the lowest that allows the planned energy hatches; a template uses its highest group glass tier).
+- **Machines**: the controller and every hatch are real GT machines (`BaseMetaTileEntity` with the machine id, facing and the
+  tier the plan shows; hatches without a tier of their own are LV; a fluid input hatch from EV up is the Quadruple Input Hatch;
+  the steam multiblocks get GT's steam hatches and buses).
+- **Template**: ports are a chest (item) or glass (fluid, energy), the floor is its block, and pipes and cables are stained glass
+  in the colour nearest the resource's (you choose the real pipe material); where several nets meet at a bus the cell is light grey.
+- **Limits**: a `.schematic` stores a block's meta in one byte, so a GT frame whose material id is above 255 (steel, stainless
+  steel, ...) cannot be stored and is placed as stone; blocks without a known in-game block (a few machines of other mods) and
+  more than 255 different blocks do the same. A bus above UHV is built as UHV. The export never drops anything silently: a notice
+  lists every change in words, and says when the file holds only what was routed so far or no pipes at all.
+- Nothing is rebuilt for the export: it writes the build on screen, so wait for the pipes to appear first. The file is named
+  after the multiblock or the template.
 
 ## Data model
 

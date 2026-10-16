@@ -30,6 +30,7 @@
   import { ROUTING_DEPTHS, depthReduced, routingView, splitWarnings } from './siteInspect';
   import { siteBuild, siteRouteInfo } from './sitePipeline';
   import SelectRow from './SelectRow.svelte';
+  import { exportSiteSchematic } from './schematicExport';
   import { copySiteLink, downloadSite, openSiteFile, siteShareFallback } from './siteSession';
   import ToggleRow from './ToggleRow.svelte';
   import { errorCount, groupValidity } from './validityText';
@@ -524,6 +525,14 @@
         </li>
       {/if}
       <li class="row"><button class="link" onclick={downloadSite}>{t.downloadJson}</button></li>
+      <li class="row">
+        <button
+          class="link"
+          title={t.schematic.exportHint}
+          data-testid="export-schematic"
+          onclick={exportSiteSchematic}>{t.schematic.export}</button
+        >
+      </li>
       <li class="row">
         <button class="link" onclick={() => fileInput?.click()}>{t.uploadJson}</button>
         <input

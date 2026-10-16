@@ -96,6 +96,10 @@
     pointer-events: auto;
     text-align: center;
   }
+  /* A notice may list several lines (the schematic export's changes). */
+  .notice span {
+    white-space: pre-line;
+  }
   progress {
     width: 160px;
     height: 8px;
