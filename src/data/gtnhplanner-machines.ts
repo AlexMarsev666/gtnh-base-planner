@@ -15,6 +15,7 @@ import { SINGLE_MACHINES } from './single-machines';
 
 /** Other names of catalog multiblocks. */
 export const MULTIBLOCK_ALIASES: Readonly<Record<string, string>> = {
+  'part preparation apparatus': 'part-preparation-apparatus',
   'blast furnace': 'electric-blast-furnace',
   ebf: 'electric-blast-furnace',
   'oil cracker': 'oil-cracking-unit',
@@ -180,7 +181,30 @@ export function multiblockForName(name: string): string | undefined {
  * Utupu-Tanuri, written by `tools/gt-source/machine-types.mjs`. Many of them are also single-block machines
  * ("Electrolyzer"), so the import tries them only for names that are not.
  */
-export const GT_MACHINE_TYPES: Readonly<Record<string, string>> = gtMachineTypes;
+export const GT_MACHINE_TYPES: Readonly<Record<string, string>> = {
+  // Older exports can use names that 2.9.3 removed or made ambiguous.
+  ...{
+    assembler: 'large-scale-auto-assembler-v1-01',
+    'assembly line': 'assembly-line',
+    blaster: 'steam-hearth',
+    'combustion generator': 'extreme-combustion-engine',
+    lgt: 'large-gas-turbine',
+    lpt: 'large-plasma-turbine',
+    lst: 'large-steam-turbine',
+    'lst-hp': 'large-hp-steam-turbine',
+    'lst-sc': 'large-supercritical-steam-turbine',
+    'particle accelerator': 'comet-compact-cyclotron',
+    pump: 'infinite-fluid-drilling-rig',
+    smoker: 'steam-hearth',
+    'vacuum freezer': 'endothermic-fridge',
+    xlgt: 'xl-turbo-gas-turbine',
+    xlpt: 'xl-turbo-plasma-turbine',
+    xlst: 'xl-turbo-steam-turbine',
+    'xlst-hp': 'xl-turbo-hp-steam-turbine',
+    'xlst-sc': 'xl-turbo-sc-steam-turbine',
+  },
+  ...gtMachineTypes,
+};
 
 /** Catalog id of the only multiblock GT gives this machine type, or undefined. */
 export function multiblockForMachineType(name: string): string | undefined {

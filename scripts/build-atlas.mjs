@@ -34,7 +34,7 @@ const TEXTURES_GENERATED = join(ROOT, 'tools/game-dump/textures.generated.json')
 
 export const REPO = 'GTNewHorizons/GT5-Unofficial';
 export const ICONSETS = 'src/main/resources/assets/gregtech/textures/blocks/iconsets';
-const RAW = (ref = 'master') => `https://raw.githubusercontent.com/${REPO}/${ref}/`;
+const RAW = (ref = '5.09.54.277') => `https://raw.githubusercontent.com/${REPO}/${ref}/`;
 
 /** Tile size in the atlas. */
 export const TILE = 16;
@@ -67,7 +67,7 @@ export const TIER_NAMES = [
  * Atlas tiles: name → options. The source is `${ICONSETS}/${name}.png` unless `path` (repo-relative) is given;
  * it is stored as `tools/texture-sources/${name}.png`. `tint` multiplies RGB (the game tints the tiered
  * MACHINE_* casings with MACHINE_METAL and material icons such as frames with the material colour).
- * `ref` is the GT5-Unofficial branch or tag to download from (default `master`).
+ * `ref` is the GT5-Unofficial branch or tag to download from (default `5.09.54.277`).
  */
 export const HAND_TILES = {
   // Coke Oven (BlockCasings12 meta 0, MTECokeOven, MTEHatchCokeOven)
@@ -226,6 +226,9 @@ export const HAND_TILES = {
   OVERLAY_MAINTENANCE: {},
   OVERLAY_MUFFLER: {},
   OVERLAY_DATA_ACCESS: {},
+  OVERLAY_DATA_ORB: {
+    path: 'src/main/resources/assets/miscutils/textures/blocks/iconsets/OVERLAY_DATA_ORB.png',
+  },
   // Industrial Centrifuge (GT:NH 2.9): GT++ Centrifuge Casing (blockCasingsMisc meta 0), Large Sieve Grate
   // (blockCasings2Misc meta 6) and Eglin Steel frame boxes (frame icon tinted with the Eglin Steel colour).
   MACHINE_CASING_CENTRIFUGE: {
@@ -367,29 +370,34 @@ export const HAND_BLOCK_MAP = {
   'gt.hatch.maintenance': { side: 'MACHINE_LV_SIDE', top: 'MACHINE_LV_TOP', bottom: 'MACHINE_LV_BOTTOM' },
   'gt.hatch.muffler': { side: 'MACHINE_LV_SIDE', top: 'MACHINE_LV_TOP', bottom: 'MACHINE_LV_BOTTOM' },
   'gt.hatch.dataAccess': { side: 'MACHINE_LV_SIDE', top: 'MACHINE_LV_TOP', bottom: 'MACHINE_LV_BOTTOM' },
+  'gt.hatch.dataOrb': { side: 'MACHINE_LV_SIDE', top: 'MACHINE_LV_TOP', bottom: 'MACHINE_LV_BOTTOM' },
   // Site stand-in for any GT single-block machine: an LV machine hull.
   'site.singleblock': { side: 'MACHINE_LV_SIDE', top: 'MACHINE_LV_TOP', bottom: 'MACHINE_LV_BOTTOM' },
   // Site placeholder for a multiblock that is not transcribed yet: hazard-striped casing.
   'site.placeholder': { side: 'MACHINE_CASING_STRIPES_A' },
   // Site boundary ports: an HV hull with the front of a Super Chest (items), a Super Tank (fluids) or a
-  // battery buffer's energy output (power), facing into the site.
+  // battery buffer's energy output (power). The overlay is on every face so a port still reads as a port when
+  // seen from outside, or from any other side than the one facing into the site.
   'site.port.item': {
     side: 'MACHINE_HV_SIDE',
     top: 'MACHINE_HV_TOP',
     bottom: 'MACHINE_HV_BOTTOM',
     front: 'OVERLAY_SCHEST',
+    sides: 'OVERLAY_SCHEST',
   },
   'site.port.fluid': {
     side: 'MACHINE_HV_SIDE',
     top: 'MACHINE_HV_TOP',
     bottom: 'MACHINE_HV_BOTTOM',
     front: 'OVERLAY_STANK',
+    sides: 'OVERLAY_STANK',
   },
   'site.port.power': {
     side: 'MACHINE_HV_SIDE',
     top: 'MACHINE_HV_TOP',
     bottom: 'MACHINE_HV_BOTTOM',
     front: 'OVERLAY_ENERGY_OUT',
+    sides: 'OVERLAY_ENERGY_OUT',
   },
 };
 
@@ -469,6 +477,7 @@ export const HATCH_OVERLAYS = {
   muffler: ['OVERLAY_MUFFLER'],
   steamIn: ['OVERLAY_PIPE_IN', 'FLUID_IN_SIGN'],
   dataAccess: ['OVERLAY_DATA_ACCESS'],
+  dataOrb: ['OVERLAY_DATA_ORB'],
 };
 
 export function tileSourcePath(name) {

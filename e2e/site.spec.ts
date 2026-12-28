@@ -63,6 +63,29 @@ async function importFixture(page: Page, viaPanel = false, optimize = false): Pr
   await expect(dialog).toBeHidden();
 }
 
+test('applies an import row override and keeps routing depth across tab changes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('mode-site').click();
+  await page.getByTestId('site-import').click();
+  await page.getByTestId('import-text').fill(FIXTURE);
+  await page.getByTestId('import-read').click();
+  const machine = page.getByTestId('import-rows').locator('select:has(option[value^="mb:"]:checked)').first();
+  await machine.focus();
+  await machine.selectOption('skip');
+  await page.getByTestId('import-optimize').uncheck();
+  await page.getByTestId('import-build').click();
+  await expect(page.getByTestId('site-stats')).toContainText('5 groups');
+
+  await page.getByTestId('site-panel-toggle').click();
+  const routing = page.getByTestId('site-template-tabs-routing');
+  await routing.click();
+  const depth = page.getByTestId('site-routing-depth');
+  await depth.selectOption('2');
+  await page.getByTestId('site-template-tabs-layout').click();
+  await routing.click();
+  await expect(depth).toHaveValue('2');
+});
+
 test('imports a GTNH Planner chain into a routed site', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');

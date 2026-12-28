@@ -216,10 +216,6 @@ describe('glass tier', () => {
     const ebf = setup('electric-blast-furnace');
     expect(checkValidity(ebf.def, ebf.units, ebf.hatches, { hatchTierOf: () => 'UXV' })).toEqual({});
     const { def, hatches } = setup('mega-oil-cracker');
-    const units: Unit[] = [
-      { id: 0, origin: [0, 0, 0], rotation: 0 },
-      { id: 1, origin: [50, 0, 0], rotation: 0 },
-    ];
     const shared = hatches.filter((h) => h.kind === 'energy').map((h) => ({ ...h, unitIds: [0, 1] }));
     const out = glassTierProblems(def, shared, { hatchTierOf: () => 'IV' });
     expect([...out.keys()]).toEqual([0, 1]);

@@ -51,6 +51,32 @@ const fixtureSite = (name: string) =>
 const named = (name: string) => ({ ...emptySite(), name });
 
 describe('site worker controller', () => {
+  it('ignores late failures after changing workers', async () => {
+    const old = fakeWorker();
+    const current = fakeWorker();
+    const { c, builds } = setup(() => (old.terminated ? current : old) as unknown as Worker);
+    const job = c.arrange(named('before'), flat);
+    const stale = old.onmessageerror!;
+    c.submit(named('after'), opts, false);
+    await expect(job).rejects.toEqual(new JobCancelled('edit'));
+    stale();
+    expect(current.terminated).toBe(false);
+    expect(builds).toHaveLength(0);
+    current.reply({ id: current.sent[0].id, build: {} as never });
+    expect(builds[0].of?.name).toBe('after');
+  });
+
+  it('removes the abort listener when an import finishes', async () => {
+    const worker = fakeWorker();
+    const { c } = setup(() => worker as unknown as Worker);
+    const { signal } = new AbortController();
+    const remove = vi.spyOn(signal, 'removeEventListener');
+    const job = c.importSite({} as never, new Map(), {}, signal);
+    worker.reply({ id: worker.sent[0].id, error: 'bad input' });
+    await expect(job).rejects.toThrow('bad input');
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
+
   it('builds right here without a worker', () => {
     const { c, builds } = setup(() => null);
     c.submit(named('a'), opts, false);

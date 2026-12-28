@@ -1,20 +1,27 @@
 <script lang="ts">
-  import { blockInfo } from '../data/blocks';
-  import { FLOOR_BLOCKS } from '../data/floor';
   import { t } from '../i18n/en';
   import { MAX_CORRIDOR, SITE_MAX_SIZE, SITE_MIN_SIZE } from '../share/siteCodec';
-  import { ROUTING_STYLES } from '../model/site/types';
-  import { site, siteGroup, siteLink, siteLinkDraft, templateTab, type TemplateTab } from '../state/site';
-  import { connectBelow } from '../state/store';
+  import {
+    site,
+    siteGroup,
+    siteLink,
+    siteLinkDraft,
+    siteNet,
+    sitePort,
+    templateTab,
+    type TemplateTab,
+  } from '../state/site';
   import GroupInspector from './GroupInspector.svelte';
   import LinkForm from './LinkForm.svelte';
   import LinkInspector from './LinkInspector.svelte';
+  import NetInspector from './NetInspector.svelte';
+  import PortInspector from './PortInspector.svelte';
   import { narrow } from './narrow';
   import NumberStepper from './NumberStepper.svelte';
-  import { updateSite, withCorridor, withFloor, withName, withRouting, withSiteSize } from './siteActions';
-  import { ROUTING_DEPTHS, depthReduced, routingView, splitWarnings } from './siteInspect';
-  import { siteBuild, siteRouteInfo } from './sitePipeline';
-  import SelectRow from './SelectRow.svelte';
+  import { updateSite, withCorridor, withName, withSiteSize } from './siteActions';
+  import { splitWarnings } from './siteInspect';
+  import { siteBuild } from './sitePipeline';
+  import SiteRoutingSettings from './SiteRoutingSettings.svelte';
   import { groupName as siteGroupName, resName as siteResName } from './siteNames';
   import SiteOutline from './SiteOutline.svelte';
   import Tabs from './Tabs.svelte';
@@ -31,7 +38,9 @@
   const build = $derived($siteBuild.build);
   const selected = $derived($site.groups.find((g) => g.id === $siteGroup) ?? null);
   const placed = $derived(build?.groups.find((g) => g.group.id === $siteGroup));
+  const selectedPort = $derived($site.ports.find((p) => p.id === $sitePort) ?? null);
   const selectedLink = $derived($site.links.find((l) => l.id === $siteLink) ?? null);
+  const selectedNet = $derived(build?.nets.find((n) => n.id === $siteNet) ?? null);
 
   const groupName = (id: string) => siteGroupName($site, id);
   const resName = (key: string) => siteResName($site, key);
@@ -42,24 +51,6 @@
   const wontForm = $derived(
     (build?.groups ?? []).map((g) => ({ id: g.group.id, n: groupErrorCount(g) })).filter((g) => g.n > 0),
   );
-
-  const routingState = $derived(routingView($site, $connectBelow));
-  const routing = $derived(routingState.routing);
-  const routingStyles = ROUTING_STYLES.map((v) => ({ value: v, label: t.site.routingStyles[v] }));
-  const routingDepths = ROUTING_DEPTHS.map((d) => ({ value: String(d), label: String(d) }));
-  function setStyle(v: string) {
-    const style = ROUTING_STYLES.find((x) => x === v);
-    if (style) updateSite((s) => withRouting(s, { ...routing, style }));
-  }
-  function setDepth(v: string) {
-    const depth = ROUTING_DEPTHS.find((x) => String(x) === v);
-    if (depth !== undefined) updateSite((s) => withRouting(s, { ...routing, depth }));
-  }
-  const floorOptions = [
-    { value: '', label: t.site.floorNone },
-    ...FLOOR_BLOCKS.map((id) => ({ value: id, label: blockInfo(id).name })),
-  ];
-  const routeStats = $derived($siteRouteInfo?.routeStats);
 
   const templateTabs = [
     { id: 'layout', label: t.site.tabs.layout },
@@ -73,7 +64,7 @@
   // The inspector is at the top: bring it into view when the selection changes (from the scene too).
   let drawer = $state<HTMLElement>();
   $effect(() => {
-    void [$siteGroup, $siteLink, $siteLinkDraft];
+    void [$siteGroup, $sitePort, $siteLink, $siteLinkDraft, $siteNet];
     drawer?.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
@@ -99,10 +90,14 @@
 
   {#if selected}
     <GroupInspector group={selected} {placed} onreplace={() => onpick('change')} />
+  {:else if selectedPort}
+    <PortInspector port={selectedPort} />
   {:else if selectedLink}
     <LinkInspector link={selectedLink} />
   {:else if $siteLinkDraft}
     <LinkForm />
+  {:else if selectedNet}
+    <NetInspector net={selectedNet} />
   {:else}
     {#if warnings.problems.length || wontForm.length}
       <section>
@@ -205,65 +200,7 @@
       {:else if $templateTab === 'routing'}
         <section data-testid="site-routing">
           <h2>{t.site.routing}</h2>
-          <ul class="rows">
-            <SelectRow
-              label={t.site.routingStyle}
-              value={routing.style}
-              options={routingStyles}
-              segmented
-              testid="site-routing-style"
-              onchange={setStyle}
-            />
-            <SelectRow
-              label={t.site.routingDepth}
-              value={String(routing.depth)}
-              options={routingDepths}
-              testid="site-routing-depth"
-              onchange={setDepth}
-            />
-            <SelectRow
-              label={t.site.floor}
-              value={$site.floor ?? ''}
-              options={floorOptions}
-              testid="site-floor"
-              onchange={(v) => updateSite((s) => withFloor(s, v || undefined))}
-            />
-          </ul>
-          <p class="hint">{t.site.routingDepthHint}</p>
-          {#if $site.floor}<p class="hint">{t.site.floorHint}</p>{/if}
-          {#if $siteRouteInfo && depthReduced($siteRouteInfo.routing.depth, $siteRouteInfo.depthUsed)}
-            <p class="hint warn" data-testid="site-depth-reduced">
-              {t.site.routingDepthUsed($siteRouteInfo.routing.depth, $siteRouteInfo.depthUsed)}
-            </p>
-          {/if}
-          {#if routeStats}
-            <p class="hint" data-testid="site-route-stats">
-              {t.site.routeStats(
-                routeStats.length,
-                routeStats.bends,
-                routeStats.underground.reduce((a, b) => a + b, 0),
-              )}
-            </p>
-            {#if routeStats.underground.length > 1}
-              <p class="hint" data-testid="site-route-levels">
-                {t.site.routeStatsLevels(routeStats.underground)}
-              </p>
-            {/if}
-            {#if routeStats.surfaceTrunk + routeStats.surfaceStub > 0}
-              <p class="hint" data-testid="site-route-surface">
-                {t.site.routeStatsSurface(routeStats.surfaceTrunk, routeStats.surfaceStub)}
-              </p>
-            {/if}
-          {/if}
-          {#if routingState.legacy}
-            <p class="hint" data-testid="site-routing-legacy">{t.site.routingLegacy(routing.depth)}</p>
-            <button
-              class="btn primary"
-              data-testid="site-use-neat"
-              onclick={() => updateSite((s) => withRouting(s, routingState.neatOffer))}
-              >{t.site.useNeat}</button
-            >
-          {/if}
+          <SiteRoutingSettings />
         </section>
       {/if}
     </div>
@@ -330,14 +267,8 @@
     color: var(--text);
     margin-bottom: 4px;
   }
-  .hint.warn,
   .info li {
     color: var(--muted);
-  }
-  .hint.warn {
-    color: var(--text);
-    border-left: 2px solid var(--pick);
-    padding-left: 8px;
   }
   @media (min-width: 761px) {
     .narrow-only {

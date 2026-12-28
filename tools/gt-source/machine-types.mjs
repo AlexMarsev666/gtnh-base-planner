@@ -7,6 +7,7 @@
 // Only types that name exactly one catalog multiblock are kept (lower case, type -> id).
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readLang } from './hatch-rules.mjs';
 import { join } from 'node:path';
 
 const clone = process.argv[2];
@@ -16,6 +17,9 @@ if (!clone) {
 }
 
 const dir = 'src/data/multiblocks';
+const lang = readLang(join(clone, 'src/main/resources/assets'));
+if (!lang.has('gt.mbtt.machine_type.extruder'))
+  throw new Error('Missing GTNH 2.9.3 English machine type translations');
 const byType = new Map();
 let read = 0;
 for (const f of readdirSync(dir).sort()) {
@@ -25,7 +29,10 @@ for (const f of readdirSync(dir).sort()) {
   const file = join(clone, m[1]);
   if (!existsSync(file)) continue;
   read++;
-  const src = readFileSync(file, 'utf8');
+  const src = readFileSync(file, 'utf8').replace(
+    /(?:StatCollector\.)?translateToLocal\(\s*"([^"]+)"\s*\)/g,
+    (call, key) => (lang.has(key) ? JSON.stringify(lang.get(key)) : call),
+  );
   const found = [
     ...[...src.matchAll(/getMachineType\(\)\s*\{\s*return\s+"([^"]+)"/g)].map((r) => r[1]),
     ...[...src.matchAll(/addMachineType\(\s*"([^"]+)"/g)].map((r) => r[1]),

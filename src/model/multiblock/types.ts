@@ -6,18 +6,26 @@ import type { CellRole, Dir, HorizontalDir, Rotation, Vec3 } from '../core/types
  * Kinds of hatches/buses a multiblock can take. Coke Oven uses one hatch block in 3 modes. `steamIn` is the
  * steam input hatch of steam multiblocks, kept apart from `fluidIn` because both can be on one machine.
  * `dataAccess` is the Data Access Hatch of the Assembly Lines.
+ * The index is the bit used in share links. Append only.
  */
-export type HatchKind =
-  | 'itemIn'
-  | 'itemOut'
-  | 'fluidIn'
-  | 'fluidOut'
-  | 'energy'
-  | 'dynamo'
-  | 'maintenance'
-  | 'muffler'
-  | 'steamIn'
-  | 'dataAccess';
+export const HATCH_KINDS = [
+  'itemIn',
+  'itemOut',
+  'fluidIn',
+  'fluidOut',
+  'energy',
+  'dynamo',
+  'maintenance',
+  'muffler',
+  'steamIn',
+  'dataAccess',
+  'dataOrb',
+] as const;
+export type HatchKind = (typeof HATCH_KINDS)[number];
+
+export function isHatchKind(k: unknown): k is HatchKind {
+  return typeof k === 'string' && (HATCH_KINDS as readonly string[]).includes(k);
+}
 
 /** One character of a structure drawing. */
 export interface LegendEntry {

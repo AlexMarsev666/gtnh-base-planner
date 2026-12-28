@@ -194,13 +194,13 @@ describe('encodePlan / decodePlan', () => {
       { l: [2001, 0, 0] },
       { l: [-1, 0, 0] },
       { l: [1, 2] },
-      { h: 1024 },
+      { h: 2 ** HATCH_KINDS.length },
       { s: 0 },
       { s: 2.5 },
       { h: -1 },
       { c: { '0': 'red' } },
       { c: { '0': '"><script>' } },
-      { c: { '10': 'ffffff' } },
+      { c: { [HATCH_KINDS.length]: 'ffffff' } },
       { c: { '09': 'ffffff' } },
       { u: [0, 0, 0] },
       { u: [0, 0, 4097, 0] },
@@ -330,6 +330,16 @@ describe('validatePlanState', () => {
       'steamIn',
     ]);
     expect(HATCH_KINDS[9]).toBe('dataAccess');
+    expect(HATCH_KINDS[10]).toBe('dataOrb');
+  });
+
+  it('uses bit 10 for the Data Orb Repository without changing older masks', async () => {
+    const plan = await decodePlan(
+      await rawLink({ v: 1, m: 'elemental-duplicator', h: 1024, c: { '10': 'bc85f2' } }),
+    );
+    expect(plan.enabledHatches).toEqual(['dataOrb']);
+    expect(plan.colors).toEqual({ dataOrb: '#bc85f2' });
+    expect(plansEqual(await decodePlan(await encodePlan(plan)), plan)).toBe(true);
   });
 
   it('decodes a link whose hatch mask has no Data Access bit (at most 511)', async () => {

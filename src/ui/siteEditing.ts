@@ -8,9 +8,11 @@ import { SITE_MAX_ELEVATION } from '../share/siteCodec';
 import { site, siteGroup, sitePort } from '../state/site';
 import { type ArrowKey, screenStep } from './keys';
 import { notify } from './notices';
-import { freeOrigin } from './siteCommands';
+import { freeOrigin } from './siteOrigin';
+import { waitForSiteBuild } from './waitForSiteBuild';
 import {
   type GroupPatch,
+  type PortPatch,
   updateSite,
   withGroupDuplicated,
   withGroupMoved,
@@ -18,7 +20,9 @@ import {
   withGroupRemoved,
   withGroupRotated,
   withGrownToFit,
+  withPortPatched,
   withPortPlaced,
+  withPortRemoved,
 } from './siteActions';
 import { coalesceNext, mergeIntoLast, undoAction } from './siteHistory';
 import { holdRouting, peekSiteBuild, siteBuild, type SiteResult } from './sitePipeline';
@@ -82,39 +86,8 @@ export function whenBuiltGroup(
   sites: Readable<SiteState> = site,
   signal?: AbortSignal,
 ): Promise<SiteBuild | null> {
-  return new Promise((resolve) => {
-    const stops: (() => void)[] = [];
-    let done = false;
-    let subscribed = false;
-    const finish = (build: SiteBuild | null) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-      // While subscribing, the stop functions do not exist yet: they are called below.
-      if (subscribed) stops.forEach((stop) => stop());
-      resolve(build);
-    };
-    const onAbort = () => finish(null);
-    const timer = setTimeout(() => finish(null), timeoutMs);
-    if (signal?.aborted) return finish(null);
-    signal?.addEventListener('abort', onAbort);
-    stops.push(
-      sites.subscribe((s) => {
-        if (s.groups.find((g) => g.id === id) !== group) finish(null);
-      }),
-    );
-    // A watch that ended on the first site does not start a build by subscribing.
-    if (!done)
-      stops.push(
-        builds.subscribe((r) => {
-          // A retained result of an earlier site says nothing about this group.
-          if (r.of?.groups.find((g) => g.id === id) !== group) return;
-          finish(r.error ? null : r.build);
-        }),
-      );
-    subscribed = true;
-    if (done) stops.forEach((stop) => stop());
+  return waitForSiteBuild(sites, builds, (s) => s.groups.find((g) => g.id === id) === group, timeoutMs, {
+    signal,
   });
 }
 
@@ -207,6 +180,38 @@ export function autoPlaceSelectedPort(): void {
   updateSite((s) => withPortPlaced(s, pid, null));
 }
 
+/** Change a port's direction or void flag; its links follow a direction change. */
+export function patchPort(pid: string, patch: PortPatch): void {
+  const s = get(site);
+  if (withPortPatched(s, pid, patch) === s) return;
+  holdRouting();
+  updateSite((s) => withPortPatched(s, pid, patch));
+}
+
+/** Set one axis of the selected port's cell; editing an automatically placed port pins it where it stands. */
+export function setSelectedPortCell(axis: 0 | 1, n: number): void {
+  const pid = selectedPortId();
+  if (!pid) return;
+  const port = get(site).ports.find((p) => p.id === pid);
+  if (!port) return;
+  const placed = port.pos ? null : portCell(pid);
+  const to: [number, number] = port.pos ? [port.pos[0], port.pos[1]] : [placed?.[0] ?? 0, placed?.[1] ?? 0];
+  to[axis] = n;
+  holdRouting();
+  updateSite((s) => withPortPlaced(s, pid, to));
+}
+
+/** Remove port `pid` and the links that end at it at once; the notice offers Undo. */
+export function removePort(pid: string): void {
+  const s = get(site);
+  const port = s.ports.find((p) => p.id === pid);
+  if (!port) return;
+  const name = s.resources[port.resource]?.name ?? port.resource;
+  if (get(sitePort) === pid) sitePort.set(null);
+  updateSite((s) => withPortRemoved(s, pid));
+  notify(t.site.removedPort(name), 6000, 'edit', undoAction());
+}
+
 /**
  * Move the selected group or port by whole blocks along the site axes. With `coalesce` (key presses),
  * quick repeats are one undo step; a drag is always its own step.
@@ -265,8 +270,13 @@ export function duplicateSelected(): void {
   notify(t.site.duplicated, 3000, 'edit', undoAction());
 }
 
-/** Remove the selected group at once; the notice offers Undo. */
+/** Remove the selected group or port at once; the notice offers Undo. */
 export function removeSelected(): void {
+  const pid = selectedPortId();
+  if (pid) {
+    removePort(pid);
+    return;
+  }
   const gid = selectedId();
   if (!gid) return;
   const name = groupName(gid);

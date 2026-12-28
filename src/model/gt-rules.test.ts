@@ -10,7 +10,7 @@ import type { MultiblockDef, PlanLimits, Unit } from './multiblock/types';
 const handMade = catalog.filter((d) => !d.generated);
 
 /**
- * Game rules checked against GT5-Unofficial 5.09.54.205 (GT:NH 2.9.0-RC-2) on whole plans, pipes included.
+ * Game rules checked against GT5-Unofficial 5.09.54.277 (GT:NH 2.9.3) on whole plans, pipes included.
  * See the structure definitions linked from each multiblock's `source`.
  */
 
@@ -42,6 +42,12 @@ const PLANS: [number, PlanLimits][] = [
 ];
 
 describe('GT rules', () => {
+  it('places a separate Data Orb Repository on each Elemental Duplicator', () => {
+    const { units, scene } = build('elemental-duplicator', 3);
+    const orbs = scene.hatches.filter((h) => h.kind === 'dataOrb');
+    expect(orbs).toHaveLength(3);
+    for (const u of units) expect(orbs.filter((h) => h.unitIds.includes(u.id))).toHaveLength(1);
+  });
   it('Distillation Tower: an output hatch on every layer, never facing up or down', () => {
     for (const height of [3, 5, 12])
       for (const [count, limits] of PLANS) {

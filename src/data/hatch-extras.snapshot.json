@@ -40,12 +40,76 @@
         "muffler": ["north"]
       }
     },
+    "large-bronze-boiler": {
+      "A": {
+        "itemIn": ["south"],
+        "fluidIn": ["south"],
+        "fluidOut": ["south"],
+        "maintenance": ["south"],
+        "muffler": ["south"]
+      },
+      "B": {
+        "itemIn": ["north"],
+        "fluidIn": ["north"],
+        "fluidOut": ["north"],
+        "maintenance": ["north"],
+        "muffler": ["north"]
+      }
+    },
     "large-essentia-smeltery": {
       "A": { "itemIn": ["north"], "fluidIn": ["north"], "energy": ["north"], "maintenance": ["north"] },
       "B": { "muffler": ["up"] }
     },
     "large-neutralization-engine": {
       "B": { "itemIn": ["north"], "fluidIn": ["north"], "dynamo": ["north"], "maintenance": ["north"] }
+    },
+    "large-steel-boiler": {
+      "A": {
+        "itemIn": ["south"],
+        "fluidIn": ["south"],
+        "fluidOut": ["south"],
+        "maintenance": ["south"],
+        "muffler": ["south"]
+      },
+      "B": {
+        "itemIn": ["north"],
+        "fluidIn": ["north"],
+        "fluidOut": ["north"],
+        "maintenance": ["north"],
+        "muffler": ["north"]
+      }
+    },
+    "large-titanium-boiler": {
+      "A": {
+        "itemIn": ["south"],
+        "fluidIn": ["south"],
+        "fluidOut": ["south"],
+        "maintenance": ["south"],
+        "muffler": ["south"]
+      },
+      "B": {
+        "itemIn": ["north"],
+        "fluidIn": ["north"],
+        "fluidOut": ["north"],
+        "maintenance": ["north"],
+        "muffler": ["north"]
+      }
+    },
+    "large-tungstensteel-boiler": {
+      "A": {
+        "itemIn": ["south"],
+        "fluidIn": ["south"],
+        "fluidOut": ["south"],
+        "maintenance": ["south"],
+        "muffler": ["south"]
+      },
+      "B": {
+        "itemIn": ["north"],
+        "fluidIn": ["north"],
+        "fluidOut": ["north"],
+        "maintenance": ["north"],
+        "muffler": ["north"]
+      }
     },
     "ph-neutralization-purification-unit": { "F": { "fluidIn": ["up"] }, "G": { "itemIn": ["up"] } },
     "sparge-tower-controller": {
@@ -56,7 +120,8 @@
         "maintenance": ["north", "south", "east", "west", "down"]
       },
       "B": { "fluidOut": ["north", "south", "east", "west"] }
-    }
+    },
+    "steam-grinder": { "A": { "itemIn": ["north"], "itemOut": ["north"] } }
   },
   "glassTierLimits": [
     "algae-farm",

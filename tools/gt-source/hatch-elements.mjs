@@ -28,6 +28,7 @@ import { findCalls, intFields, matchClose, methodBody, splitArgs } from './java.
 
 /** Names of `HatchElement`, `SteamHatchElement`, `GTPPHatchElement` and TecTech's `HatchElement` constants → kinds. */
 export const ELEMENT_KIND = {
+  ElementalDataOrbHatch: 'dataOrb',
   InputBus: 'itemIn',
   OutputBus: 'itemOut',
   InputHatch: 'fluidIn',

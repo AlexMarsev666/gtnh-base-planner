@@ -1,10 +1,10 @@
 import { type CellKey, DefinitionError, step } from '../geometry';
-import { ROUTED_KINDS } from '../routing/kinds';
-import type { Dir, Vec3 } from '../core/types';
+import { indexAlignment } from './alignment';
+import type { Dir } from '../core/types';
 import type { HatchKind, MultiblockDef, Unit } from '../multiblock/types';
-import { HATCH_PRIORITY } from './constants';
+import { createHatchFronts } from './hatchFronts';
 import { capacityOf } from './capacity';
-import { lineKeys, openRank } from './geometry';
+import { openRank } from './geometry';
 import { casingFloor, casingRooms, floorsOf } from './floor';
 import { SHARE_LIMIT, SHARED_ALWAYS } from './sharing';
 import { allUnplaced, anyMins, kindsToPlace, quota, sortedIds } from './quota';
@@ -163,7 +163,9 @@ function place(
   stages?: readonly Stage[],
   mandatoryFirst = false,
 ): PlaceResult {
-  const { sites, openAround, openToward, nearby, volume } = findSites(def, units, below);
+  const found = findSites(def, units, below);
+  const { sites, openToward } = found;
+  const { frontOf, walledIn, crowd, occupy } = createHatchFronts(found);
   const unitIds = sortedIds(units);
   const floor = def.minCasings?.length ? casingFloor(def, unitIds) : null;
   const any = anyMins(def, kinds);
@@ -177,54 +179,6 @@ function place(
   }
   const shareable = new Set([...(def.shareableHatches ?? []), ...(def.wallshare ? SHARED_ALWAYS : [])]);
   const used = new Set<CellKey>();
-  /** Empty cell in front of a hatch -> kind of that hatch. */
-  const frontMap = new Map<CellKey, HatchKind>();
-  const frontIndex = volume > 0 ? new Int8Array(volume).fill(-1) : null;
-  /** Kind of the hatch facing the empty cell `k`, if any. */
-  const frontOf = (k: CellKey): HatchKind | undefined => {
-    if (!frontIndex) return frontMap.get(k);
-    const i = frontIndex[k as number];
-    return i < 0 ? undefined : HATCH_PRIORITY[i];
-  };
-  const around = new Map<CellKey, (CellKey | null)[]>();
-  const openCells = (k: CellKey): (CellKey | null)[] => {
-    let list = around.get(k);
-    if (!list) around.set(k, (list = openAround ? openAround(k) : []));
-    return list;
-  };
-  /** Ways out of the empty cell `k` for a pipe of `kind`: open cells beside it not facing another kind. */
-  const exits = (k: CellKey, kind: HatchKind): number => {
-    let n = 0;
-    for (const c of openCells(k)) if (c === null || (frontOf(c) ?? kind) === kind) n++;
-    return n;
-  };
-  /**
-   * Whether a hatch of `kind` facing the empty cell `k` would be walled in: `k` has no way out for its pipe,
-   * or `k` is the last way out of the cell in front of a neighbouring hatch of another kind.
-   */
-  const walledIn = (k: CellKey, kind: HatchKind): boolean => {
-    if (!openAround) return false;
-    if (exits(k, kind) === 0) return true;
-    for (const c of openCells(k)) {
-      if (c === null) continue;
-      const other = frontOf(c);
-      if (other !== undefined && other !== kind && exits(c, other) === 1) return true;
-    }
-    return false;
-  };
-  const close = new Map<CellKey, number[]>();
-  /** Hatches of other kinds facing the 26 cells around the empty cell `k`: their pipes compete for room. */
-  const crowd = (k: CellKey, kind: HatchKind): number => {
-    if (!nearby) return 0;
-    let list = close.get(k);
-    if (!list) close.set(k, (list = nearby(k)));
-    let n = 0;
-    for (const c of list) {
-      const other = frontOf(c);
-      if (other !== undefined && other !== kind) n++;
-    }
-    return n;
-  };
   const hatches: KeyedHatch[] = [];
   const unplaced: UnplacedHatch[] = [];
   const canShareKind = (kind: HatchKind, units = 2): boolean =>
@@ -269,37 +223,7 @@ function place(
     if (!count) counts.set(kind, (count = new Map<number, number>(unitIds.map((id) => [id, 0]))));
     let lines = lineCounts.get(kind);
     if (!lines) lineCounts.set(kind, (lines = new Map<string, number>()));
-    /** The candidates with a face on each line. */
-    const onLine = new Map<string, number[]>();
-    const unitsOnLine = new Map<string, Set<number>>();
-    // Only kinds that take a pipe or cable gain from lining up (a maintenance hatch or muffler does not).
-    const lineUp = openToward !== null && (ROUTED_KINDS as readonly HatchKind[]).includes(kind);
-    const keysOf = (pos: Vec3, f: Site['faces'][number]): string[] =>
-      lineUp ? lineKeys(step(pos, f.dir), f.dir, (d) => openToward!(f.front, d)) : [];
-    /** Per candidate and face: its line keys. */
-    const faceKeys = candidates.map((c) => c.faces.map((f) => keysOf(c.pos, f)));
-    candidates.forEach((c, i) => {
-      for (const keys of faceKeys[i])
-        for (const k of keys) {
-          const list = onLine.get(k);
-          if (!list) onLine.set(k, [i]);
-          else if (list[list.length - 1] !== i) list.push(i);
-          let ids = unitsOnLine.get(k);
-          if (!ids) unitsOnLine.set(k, (ids = new Set()));
-          for (const id of c.unitIds) ids.add(id);
-        }
-    });
-    /** Static: how many units could line up with a face (before anything is placed, rows beat ends). */
-    const reachAt = (keys: string[]): number => {
-      let n = 0;
-      for (const k of keys) n = Math.max(n, unitsOnLine.get(k)?.size ?? 0);
-      return n;
-    };
-    const alignedAt = (keys: string[]): number => {
-      let n = 0;
-      for (const k of keys) n += lines.get(k) ?? 0;
-      return n;
-    };
+    const alignment = indexAlignment(kind, candidates, openToward, lines);
 
     /**
      * One greedy pass: place hatches of `kind` on the best candidates until no unit on any free
@@ -344,8 +268,8 @@ function place(
             walled: walledIn(f.front, kind) ? 1 : 0,
             open: openRank(f.rank),
             crowded: crowd(f.front, kind),
-            aligned: lines.size > 0 ? alignedAt(faceKeys[i][fi]) : 0,
-            reach: reachAt(faceKeys[i][fi]),
+            aligned: alignment.aligned(i, fi),
+            reach: alignment.reach(i, fi),
             far: farOf(f.dir),
           };
           if (!best || compareFaces(option, best) < 0) best = option;
@@ -384,8 +308,7 @@ function place(
         const bestFace = best.faces[now.face];
         used.add(best.key);
         floor?.take(best);
-        if (frontIndex) frontIndex[bestFace.front as number] = HATCH_PRIORITY.indexOf(kind);
-        else frontMap.set(bestFace.front, kind);
+        occupy(bestFace.front, kind);
         for (const id of best.unitIds) count.set(id, (count.get(id) ?? 0) + 1);
         served(best);
         hatches.push({
@@ -397,13 +320,10 @@ function place(
           ...(key !== undefined ? { key } : {}),
           ...(keys !== undefined ? { keys } : {}),
         });
-        for (const k of faceKeys[now.i][now.face]) {
-          lines.set(k, (lines.get(k) ?? 0) + 1);
-          for (const i of onLine.get(k) ?? []) {
-            const e = evaluate(i);
-            if (e) heap.push(e);
-          }
-        }
+        alignment.placed(now.i, now.face, (i) => {
+          const e = evaluate(i);
+          if (e) heap.push(e);
+        });
       }
     };
 

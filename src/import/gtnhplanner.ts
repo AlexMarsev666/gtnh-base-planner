@@ -1,4 +1,4 @@
-import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef, isSingleBlock } from '../data/generic';
+import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef } from '../data/generic';
 import { singleMachineForName } from '../data/single-machines';
 import {
   SINGLE_BLOCK_NAMES,
@@ -9,12 +9,10 @@ import {
   multiblockForMachineType,
   multiblockForName,
 } from '../data/gtnhplanner-machines';
-import { arrangeSite, grownSize, type ArrangeOptions, type ArrangeResult } from '../model/site/arrange';
-import { createSiteBuilder, localFootprints, localHeights, localTerminals } from '../model/site/build';
+import { createSiteBuilder } from '../model/site/build';
 import type { SiteBuilder } from '../model/site/buildTypes';
-import { IO_KINDS, singleBlockLimits } from '../model/site/group';
+import { IO_KINDS } from '../model/site/group';
 import {
-  iconUrl,
   type Endpoint,
   type ResourceDef,
   type SiteGroup,
@@ -27,305 +25,26 @@ import {
   DEFAULT_SITE_SIZE,
   MAX_GROUPS,
   MAX_LINKS,
-  MAX_MACHINE_COUNT,
   MAX_PORTS,
   MAX_RATE,
   MAX_RESOURCES,
-  SITE_MAX_SIZE,
-  SITE_MIN_SIZE,
   validateSiteState,
 } from '../share/siteCodec';
 import { PlanFormatError } from '../share/binary';
 import { clampCount } from '../ui/fields';
-import { rotatedSize } from '../model/geometry';
-import { packUnits } from '../model/layout/packer';
-import { effectiveSize, sizedDef } from '../model/resize';
-import type { MultiblockDef, PlanLimits } from '../model/multiblock/types';
+import { allowedTiers, tierByName } from '../model/tiers';
+import { arrangeImportedSite, squareLimits } from './gtnhplannerLayout';
+import {
+  ImportError,
+  type GtnhKind,
+  type GtnhEdge,
+  type GtnhNode,
+  type GtnhRecipe,
+  type GtnhProject,
+} from './gtnhplannerParser';
 
-/**
- * Import of a GTNH Planner (gtnhplanner.com) project: the JSON their board's "Export JSON" writes
- * (`factoryProjectSchema`, schemaVersion 1), or a copied board selection with the same arrays.
- *
- * Only what a layout needs is read: recipes (machine, inputs, outputs), nodes (recipe, machine count),
- * storages and edges. Everything else is ignored, and malformed entries are skipped rather than failing
- * the whole file, and out-of-range numbers are clamped (machine counts) or dropped (rates) and counted in
- * `adjusted`. Control characters in ids and names are replaced by spaces without being counted. Nothing here
- * touches the network.
- */
-
-export const MAX_IMPORT_BYTES = 16 * 1024 * 1024;
-
-/**
- * Most entries per section of an imported project, and per recipe side. Far above real projects (a large
- * GTNH base plan has a few hundred of each), low enough that a crafted file is refused before the page
- * spends seconds and memory on it.
- */
-export const IMPORT_LIMITS = { recipes: 20_000, nodes: 5_000, storages: 5_000, edges: 20_000, stacks: 256 };
-
-/** Newest `schemaVersion` of GTNH Planner's export this importer was written for. */
-export const KNOWN_SCHEMA_VERSION = 1;
-
-export type GtnhKind = 'item' | 'fluid' | 'aspect' | 'power';
-
-export interface GtnhStack {
-  kind: GtnhKind;
-  id: string;
-  displayName?: string;
-  dominantColor?: string;
-  /** Icon path on gtnhplanner.com, kept only when it is a `/datasets/...png` path. */
-  iconPath?: string;
-  /** False for catalysts, molds and other inputs that are not used up. */
-  consumed?: boolean;
-}
-
-export interface GtnhRecipe {
-  id: string;
-  name: string;
-  kind?: string;
-  machineType: string;
-  minimumTier?: string;
-  inputs: GtnhStack[];
-  outputs: GtnhStack[];
-  handlers: { id: string; label: string; kind?: string }[];
-  generator: boolean;
-}
-
-export interface GtnhNode {
-  id: string;
-  recipeId: string;
-  machineCount: number;
-  overclockTier?: string;
-  machineHandlerId?: string;
-  enabled: boolean;
-}
-
-export interface GtnhStorage {
-  id: string;
-  kind: GtnhKind;
-  resourceId: string;
-  displayName?: string;
-  dominantColor?: string;
-  iconPath?: string;
-  drainMode?: string;
-}
-
-export interface GtnhEdge {
-  id: string;
-  source: string;
-  target: string;
-  resourceKind: GtnhKind;
-  resourceId: string;
-  ratePerSecond?: number;
-}
-
-export interface GtnhProject {
-  name: string;
-  schemaVersion?: number;
-  /** The file comes from a newer export format than `KNOWN_SCHEMA_VERSION`: fields may have been missed. */
-  newerSchema?: boolean;
-  recipes: Map<string, GtnhRecipe>;
-  nodes: GtnhNode[];
-  storages: GtnhStorage[];
-  edges: GtnhEdge[];
-  /** Entries that were malformed and skipped. */
-  skipped: number;
-  /** Numbers that were out of range and were clamped (machine counts) or dropped (rates). */
-  adjusted: number;
-}
-
-export class ImportError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ImportError';
-  }
-}
-
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-/**
- * A non-empty string with control characters (the site codec refuses them in names) replaced by spaces,
- * trimmed; empty after that counts as missing.
- * Applied wherever an id or name is read, so ids still match between recipes, nodes and edges. Silent: not
- * counted in `adjusted`.
- */
-const str = (v: unknown): string | undefined => {
-  if (typeof v !== 'string') return undefined;
-  const s = v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-  return s.length > 0 ? s : undefined;
-};
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-const KINDS: readonly GtnhKind[] = ['item', 'fluid', 'aspect', 'power'];
-const kindOf = (v: unknown): GtnhKind | undefined =>
-  KINDS.includes(v as GtnhKind) ? (v as GtnhKind) : undefined;
-const COLOR = /^#[0-9a-f]{6}$/i;
-
-function stack(v: unknown): GtnhStack | null {
-  if (!isObj(v)) return null;
-  const kind = kindOf(v.kind);
-  const id = str(v.id);
-  if (!kind || !id) return null;
-  const s: GtnhStack = { kind, id };
-  const name = str(v.displayName);
-  if (name) s.displayName = name;
-  const color = str(v.dominantColor);
-  if (color && COLOR.test(color)) s.dominantColor = color.toLowerCase();
-  const icon = str(v.iconPath);
-  if (icon && iconUrl(icon)) s.iconPath = icon;
-  if (v.consumed === false) s.consumed = false;
-  return s;
-}
-
-function list(v: unknown): unknown[] {
-  return Array.isArray(v) ? v : [];
-}
-
-/** Parses exported JSON text. Throws `ImportError` with a readable message when it is not a project. */
-export function parseGtnhProject(text: string): GtnhProject {
-  if (typeof text !== 'string' || text.trim() === '') throw new ImportError('Nothing to import.');
-  if (text.length > MAX_IMPORT_BYTES) throw new ImportError('The file is too large.');
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new ImportError('This is not JSON. Use Export JSON on the GTNH Planner board.');
-  }
-  // A community download may wrap the project.
-  if (isObj(data) && isObj(data.plan) && !Array.isArray(data.nodes)) data = data.plan;
-  if (!isObj(data) || !Array.isArray(data.nodes) || !Array.isArray(data.recipes)) {
-    throw new ImportError('This does not look like a GTNH Planner project (no nodes or recipes).');
-  }
-  for (const section of ['recipes', 'nodes', 'storages', 'edges'] as const) {
-    const n = list(data[section]).length;
-    if (n > IMPORT_LIMITS[section])
-      throw new ImportError(`Too many ${section} (${n}); at most ${IMPORT_LIMITS[section]} can be imported.`);
-  }
-  let skipped = 0;
-  let adjusted = 0;
-  /** A machine count: finite and within the site codec's limit; anything else is clamped (default 1). */
-  const count = (v: unknown): number => {
-    if (v === undefined) return 1;
-    const c = Math.min(MAX_MACHINE_COUNT, Math.max(0, num(v) ?? 1));
-    if (c !== v) adjusted++;
-    return c;
-  };
-  /** A rate per second: finite, 0 to `MAX_RATE`; otherwise dropped (a clamped nonsense rate would mislead). */
-  const rate = (v: unknown): number | undefined => {
-    if (v === undefined || v === null) return undefined;
-    const n = num(v);
-    if (n !== undefined && n >= 0 && n <= MAX_RATE) return n;
-    adjusted++;
-    return undefined;
-  };
-  const recipes = new Map<string, GtnhRecipe>();
-  for (const r of list(data.recipes)) {
-    const rid = isObj(r) ? str(r.id) : undefined;
-    const machineType = isObj(r) ? str(r.machineType) : undefined;
-    if (
-      !isObj(r) ||
-      !rid ||
-      !machineType ||
-      list(r.inputs).length > IMPORT_LIMITS.stacks ||
-      list(r.outputs).length > IMPORT_LIMITS.stacks
-    ) {
-      skipped++;
-      continue;
-    }
-    const stacks = (v: unknown) =>
-      list(v)
-        .map(stack)
-        .filter((s): s is GtnhStack => s !== null);
-    recipes.set(rid, {
-      id: rid,
-      name: str(r.name) ?? rid,
-      kind: str(r.kind),
-      machineType,
-      minimumTier: str(r.minimumTier),
-      inputs: stacks(r.inputs),
-      outputs: stacks(r.outputs),
-      handlers: list(r.machineHandlers)
-        .filter(isObj)
-        .flatMap((h) => {
-          const id = str(h.id);
-          const label = str(h.label);
-          return id && label ? [{ id, label, kind: str(h.kind) }] : [];
-        }),
-      generator: isObj(r.power),
-    });
-  }
-  const nodes: GtnhNode[] = [];
-  const nodeIds = new Set<string>();
-  for (const n of list(data.nodes)) {
-    const id = isObj(n) ? str(n.id) : undefined;
-    const recipeId = isObj(n) ? str(n.recipeId) : undefined;
-    // A repeated node id would make every link to it ambiguous.
-    if (!isObj(n) || !id || !recipeId || nodeIds.has(id)) {
-      skipped++;
-      continue;
-    }
-    nodeIds.add(id);
-    nodes.push({
-      id,
-      recipeId,
-      machineCount: count(n.machineCount),
-      overclockTier: str(n.overclockTier),
-      machineHandlerId: str(n.machineHandlerId),
-      enabled: n.enabled !== false,
-    });
-  }
-  const storages: GtnhStorage[] = [];
-  for (const s of list(data.storages)) {
-    const kind = isObj(s) ? kindOf(s.kind) : undefined;
-    const id = isObj(s) ? str(s.id) : undefined;
-    const resourceId = isObj(s) ? str(s.resourceId) : undefined;
-    if (!isObj(s) || !id || !kind || !resourceId) {
-      skipped++;
-      continue;
-    }
-    const color = str(s.dominantColor);
-    const icon = str(s.iconPath);
-    storages.push({
-      id,
-      kind,
-      resourceId,
-      displayName: str(s.displayName),
-      dominantColor: color && COLOR.test(color) ? color.toLowerCase() : undefined,
-      iconPath: icon && iconUrl(icon) ? icon : undefined,
-      drainMode: str(s.drainMode),
-    });
-  }
-  const edges: GtnhEdge[] = [];
-  for (const e of list(data.edges)) {
-    const kind = isObj(e) ? kindOf(e.resourceKind) : undefined;
-    const id = isObj(e) ? str(e.id) : undefined;
-    const source = isObj(e) ? str(e.source) : undefined;
-    const target = isObj(e) ? str(e.target) : undefined;
-    const resourceId = isObj(e) ? str(e.resourceId) : undefined;
-    if (!isObj(e) || !id || !source || !target || !kind || !resourceId) {
-      skipped++;
-      continue;
-    }
-    edges.push({
-      id,
-      source,
-      target,
-      resourceKind: kind,
-      resourceId,
-      ratePerSecond: rate(e.ratePerSecond),
-    });
-  }
-  const schemaVersion = num(data.schemaVersion);
-  return {
-    name: str(data.name) ?? 'GTNH Planner import',
-    schemaVersion,
-    newerSchema: schemaVersion !== undefined && schemaVersion > KNOWN_SCHEMA_VERSION,
-    recipes,
-    nodes,
-    storages,
-    edges,
-    skipped,
-    adjusted,
-  };
-}
+export * from './gtnhplannerParser';
+export { arrangeOnFloors, squareLimits } from './gtnhplannerLayout';
 
 // -------------------------------------------------------------------------------------------------
 // Mapping
@@ -400,195 +119,6 @@ export function importRows(project: GtnhProject): ImportRow[] {
 // Building the site
 // -------------------------------------------------------------------------------------------------
 
-/** Most layers an imported group is stacked to, and the tallest stack allowed (blocks). */
-const MAX_LAYERS = 4;
-const MAX_STACK_HEIGHT = 24;
-/** Most layers a group may be stacked to when it must fit a site of a size the user set. */
-const MAX_BOUND_LAYERS = 12;
-const MAX_BOUND_HEIGHT = 48;
-/** A stack is kept only when it shrinks the footprint to at most this share of the flat one. */
-const STACK_GAIN = 0.75;
-
-/**
- * Limits per group: every group starts on one layer; a group of several machines of one kind goes up
- * (2, 3 or 4 layers) when that shrinks its footprint enough, every unit still fits and the stack stays
- * low. The packer never stacks while a flat layout fits, so a stack is forced by capping the units per
- * layer along X and Z. All variants are built in one trial site (pipes off) under ids of their own;
- * `builder` keeps the packs of the chosen ones for the build that follows.
- */
-function stackGroups(
-  site: SiteState,
-  builder: SiteBuilder,
-  below?: boolean,
-  bound?: { only: ReadonlySet<string>; room: [number, number] },
-): SiteGroup[] {
-  const variants: { of: string; limits: PlanLimits }[] = [];
-  const singles = new Map<string, PlanLimits>();
-  for (const g of site.groups) {
-    const def = getSiteDef(g.multiblockId);
-    if (g.limitsLocked) continue;
-    if (bound && !bound.only.has(g.id)) continue;
-    if (def && bound && isSingleBlock(def)) {
-      // Single-block machines stack by rule, not by trial: no build is needed to know their footprint.
-      singles.set(g.id, singleBlockLimits(g.count, bound.room, MAX_BOUND_LAYERS));
-      continue;
-    }
-    if (!def || isSingleBlock(def)) continue;
-    const ratio = def.size[2] / Math.max(1, def.size[0]);
-    for (let y = 2; y <= (bound ? MAX_BOUND_LAYERS : MAX_LAYERS) && g.count > y - 1; y++) {
-      const perLayer = Math.ceil(g.count / y);
-      const rows = new Set<number>();
-      // A group that must fit tries the squarest grid only: every variant is a full build.
-      const shapes = bound
-        ? [Math.sqrt(perLayer * ratio)]
-        : [Math.sqrt(perLayer), Math.sqrt(perLayer * ratio), Math.sqrt(perLayer / ratio)];
-      for (const r of shapes)
-        for (const x of [Math.floor(r), Math.ceil(r)]) rows.add(Math.min(perLayer, Math.max(1, x)));
-      for (const x of rows) {
-        const z = Math.ceil(perLayer / x);
-        // Fewer layers than `y` must not hold every unit, or the packer would stay lower.
-        if (x * z * (y - 1) >= g.count) continue;
-        variants.push({ of: g.id, limits: { x, y, z } });
-      }
-    }
-  }
-  const withSingles = (groups: SiteGroup[]) =>
-    singles.size ? groups.map((g) => (singles.has(g.id) ? { ...g, limits: singles.get(g.id)! } : g)) : groups;
-  if (variants.length === 0) return withSingles(site.groups);
-
-  // Variants get ids of their own and a copy of every link end of their group, so the same hatches.
-  const vid = (i: number) => `~v${i}`;
-  const byId = new Map(site.groups.map((g) => [g.id, g]));
-  const extra: SiteLink[] = [];
-  site.links.forEach((l) =>
-    variants.forEach((v, i) => {
-      for (const side of ['from', 'to'] as const) {
-        const e = l[side];
-        if ('group' in e && e.group === v.of)
-          extra.push({ ...l, id: `${l.id}~${side}${i}`, [side]: { group: vid(i) } });
-      }
-    }),
-  );
-  const trial: SiteState = {
-    ...site,
-    groups: [
-      ...site.groups,
-      ...variants.map((v, i) => ({ ...byId.get(v.of)!, id: vid(i), limits: v.limits })),
-    ],
-    links: [...site.links, ...extra],
-  };
-  const built = new Map(
-    builder(trial, { pipes: false, cables: false, below }).groups.map((pg) => [pg.group.id, pg]),
-  );
-  const maxHeight = bound ? MAX_BOUND_HEIGHT : MAX_STACK_HEIGHT;
-  const area = (id: string): number | null => {
-    const b = built.get(id)?.build;
-    if (!b || b.pack.placed < b.pack.requested || b.unplaced.length || b.size[1] > maxHeight) return null;
-    return b.size[0] * b.size[2];
-  };
-  if (bound) {
-    // A group that must fit: the fewest layers whose footprint fits the room (either way round), else the
-    // smallest footprint there is.
-    const [rx, rz] = bound.room;
-    const fits = (id: string) => {
-      const b = built.get(id)?.build;
-      return !!b && ((b.size[0] <= rx && b.size[2] <= rz) || (b.size[2] <= rx && b.size[0] <= rz));
-    };
-    type Pick = { limits: PlanLimits; fit: boolean; unplaced: number; layers: number; area: number };
-    const chosen = new Map<string, Pick>();
-    // Rooms first, then the fewest hatches left without a place (a tight stack has little wall to put them
-    // on, but a group inside the plot beats one hanging out of it), then the fewest layers, then the smallest.
-    const beats = (x: Pick, y: Pick) =>
-      x.fit !== y.fit
-        ? x.fit
-        : x.fit
-          ? x.unplaced !== y.unplaced
-            ? x.unplaced < y.unplaced
-            : x.layers !== y.layers
-              ? x.layers < y.layers
-              : x.area < y.area
-          : x.area < y.area;
-    const consider = (of: string, limits: PlanLimits, id: string) => {
-      const b = built.get(id)?.build;
-      if (!b || b.pack.placed < b.pack.requested || b.size[1] > maxHeight) return;
-      const next: Pick = {
-        limits,
-        fit: fits(id),
-        unplaced: b.unplaced.length,
-        layers: limits.y ?? 1,
-        area: b.size[0] * b.size[2],
-      };
-      const cur = chosen.get(of);
-      if (!cur || beats(next, cur)) chosen.set(of, next);
-    };
-    for (const g of site.groups) if (bound.only.has(g.id)) consider(g.id, g.limits, g.id);
-    variants.forEach((v, i) => consider(v.of, v.limits, vid(i)));
-    return withSingles(
-      site.groups.map((g) => ({ ...g, limits: { ...(chosen.get(g.id)?.limits ?? g.limits) } })),
-    );
-  }
-  const best = new Map<string, { limits: PlanLimits; area: number }>();
-  for (const g of site.groups) {
-    const b = built.get(g.id)?.build;
-    if (b) best.set(g.id, { limits: g.limits, area: b.size[0] * b.size[2] * STACK_GAIN });
-  }
-  variants.forEach((v, i) => {
-    const a = area(vid(i));
-    const cur = best.get(v.of);
-    if (a !== null && cur && a <= cur.area) best.set(v.of, { limits: v.limits, area: a });
-  });
-  return site.groups.map((g) => ({ ...g, limits: { ...(best.get(g.id)?.limits ?? g.limits) } }));
-}
-
-/**
- * Arranges `site` inside its own size: the chain runs west to east, what is too wide for one floor goes on the
- * next one above, and a group bigger than the ground itself stacks its machines up until it fits. Never grows
- * the site. `builder` packs the groups to measure them (and keeps the packs for the build that follows).
- */
-export function arrangeOnFloors(
-  site: SiteState,
-  builder: SiteBuilder,
-  below?: boolean,
-  progress: Pick<ArrangeOptions, 'onProgress' | 'signal'> = {},
-): { site: SiteState; arranged: ArrangeResult } {
-  const onFloors = (s: SiteState) => {
-    const built = builder(s, { pipes: false, cables: false, below });
-    const footprints = localFootprints(built);
-    const heights = localHeights(built);
-    const ends = localTerminals(built);
-    return {
-      footprints,
-      arranged: arrangeSite(s, (id) => footprints.get(id), {
-        floors: { heightOf: (id) => heights.get(id) ?? 1 },
-        ends: (id) => ends.get(id),
-        ...progress,
-      }),
-    };
-  };
-  let laid = onFloors(site);
-  let out = site;
-  if (!laid.arranged.fits) {
-    const gap = Math.max(1, site.corridor);
-    const room: [number, number] = [
-      Math.max(1, site.size[0] - 2 * (1 + gap)),
-      Math.max(1, site.size[1] - 2 * gap),
-    ];
-    const tooBig = new Set(
-      site.groups
-        .filter((g) => {
-          const f = laid.footprints.get(g.id);
-          return f && !((f[0] <= room[0] && f[1] <= room[1]) || (f[1] <= room[0] && f[0] <= room[1]));
-        })
-        .map((g) => g.id),
-    );
-    if (tooBig.size > 0) {
-      out = { ...site, groups: stackGroups(site, builder, below, { only: tooBig, room }) };
-      laid = onFloors(out);
-    }
-  }
-  return { site: { ...out, groups: laid.arranged.groups }, arranged: laid.arranged };
-}
-
 export interface ImportOptions {
   size?: [number, number];
   /**
@@ -621,54 +151,6 @@ export interface ImportReport {
   needed: [number, number];
   /** Floors the groups stand on (1 = all on the ground). */
   floors: number;
-}
-
-/** Groups whose packed footprint stays within this many blocks along both sides are packed as usual. */
-const LONG_GROUP = 32;
-
-/**
- * Limits for an imported group of `count` units on one layer. The packer prefers the fewest rows (two
- * rows back to back share their walls), so a hundred units become one strip longer than any site. When the
- * usual footprint is longer than `LONG_GROUP`, the units along X and Z are capped to make it as square
- * as possible (the walkways between row pairs cost a little area).
- */
-export function squareLimits(raw: MultiblockDef, count: number): PlanLimits {
-  const def = sizedDef(raw, effectiveSize(raw, undefined));
-  const free: PlanLimits = { x: null, y: 1, z: null };
-  const footprint = (limits: PlanLimits): [number, number] | null => {
-    const pack = packUnits(def, count, limits);
-    if (pack.placed < count) return null;
-    let lo = [Infinity, Infinity];
-    let hi = [-Infinity, -Infinity];
-    for (const u of pack.units) {
-      const s = rotatedSize(def, u.rotation);
-      lo = [Math.min(lo[0], u.origin[0]), Math.min(lo[1], u.origin[2])];
-      hi = [Math.max(hi[0], u.origin[0] + s[0]), Math.max(hi[1], u.origin[2] + s[2])];
-    }
-    return [hi[0] - lo[0], hi[1] - lo[1]];
-  };
-  const base = footprint(free);
-  if (!base || Math.max(...base) <= LONG_GROUP) return free;
-  let best = free;
-  let bestScore = [Math.max(...base), base[0] * base[1]];
-  const tried = new Set<number>();
-  for (let rows = 2; rows <= count; rows++) {
-    const x = Math.ceil(count / rows);
-    if (tried.has(x)) continue;
-    tried.add(x);
-    // Both axes are capped: with X alone the packer turns the strip to run along Z.
-    const limits: PlanLimits = { x, y: 1, z: Math.ceil(count / x) };
-    const f = footprint(limits);
-    if (!f) continue;
-    const score = [Math.max(...f), f[0] * f[1]];
-    if (score[0] < bestScore[0] || (score[0] === bestScore[0] && score[1] < bestScore[1])) {
-      best = limits;
-      bestScore = score;
-    }
-    // Rows only get more numerous from here: once the depth is the long side, stop.
-    if (f[1] > f[0]) break;
-  }
-  return best;
 }
 
 /** A stable, readable colour for a resource without one (hue from a string hash). */
@@ -787,6 +269,10 @@ export function buildSiteFromGtnh(
         .find((m) => m);
       if (look) g.machine = look.id;
     }
+    // The node's overclock tier is its machine tier: energy and dynamo hatches, bus sizes and the hull look of
+    // a single-block machine. Ignore tags that are not a voltage ("NONE", "Steam") and tiers the machine allows not.
+    const tier = row.node.overclockTier ? tierByName(row.node.overclockTier) : undefined;
+    if (tier && allowedTiers(def, g.machine).includes(tier)) g.tier = tier;
     groups.push(g);
     groupOfNode.set(row.node.id, id);
   }
@@ -903,10 +389,10 @@ export function buildSiteFromGtnh(
   const usedRes = new Set([...links().map((l) => l.resource), ...ports.map((p) => p.resource)]);
   for (const k of Object.keys(resources)) if (!usedRes.has(k)) delete resources[k];
 
-  let size: [number, number] = opts.size ?? [...DEFAULT_SITE_SIZE];
-  let site: SiteState;
+  const size: [number, number] = opts.size ?? [...DEFAULT_SITE_SIZE];
+  let validated: SiteState;
   try {
-    site = validateSiteState({
+    validated = validateSiteState({
       v: 1,
       kind: 'site',
       name: project.name.slice(0, 120),
@@ -923,24 +409,7 @@ export function buildSiteFromGtnh(
     if (!(err instanceof PlanFormatError)) throw err;
     throw new ImportError(`Could not build a valid template: ${err.message}`);
   }
-  site = { ...site, groups: stackGroups(site, builder, opts.below) };
-  const measured = builder(site, { pipes: false, cables: false, below: opts.below });
-  const sizes = localFootprints(measured);
-  const ends = localTerminals(measured);
-  const arrangeOpts = { ends: (id: string) => ends.get(id) };
-  let arranged = arrangeSite(site, (id) => sizes.get(id), arrangeOpts);
-  if (opts.fit !== false) {
-    // From the smallest site up, so a large site left from an earlier chain does not stretch every pipe.
-    size = grownSize({ ...site, size: [SITE_MIN_SIZE, SITE_MIN_SIZE] }, (id) => sizes.get(id), SITE_MAX_SIZE);
-    site = { ...site, size };
-    arranged = arrangeSite(site, (id) => sizes.get(id), arrangeOpts);
-  } else {
-    // The size is the user's: what is too wide for one floor goes on the next.
-    const laid = arrangeOnFloors(site, builder, opts.below);
-    site = laid.site;
-    arranged = laid.arranged;
-  }
-  site = { ...site, groups: arranged.groups };
+  const { site, arranged } = arrangeImportedSite(validated, builder, opts);
   return {
     site,
     report: {

@@ -9,12 +9,12 @@ this code is what is left of the older converter that read the structures from t
   every dumped block when no client texture dump is at hand.
 - `java.mjs` holds the small Java text helpers it needs (comments, calls, argument lists, method bodies).
 - `machine-types.mjs` writes `src/data/gt-machine-types.generated.json`: the machine types GT names in each
-  catalog multiblock's tooltip, so the GTNH Planner import can find a multiblock by them.
+  catalog multiblock's tooltip (including translated en_US.lang keys), so the GTNH Planner import can find a multiblock by them.
 - `hatch-rules.mjs` reads the hatch lines of every controller's `MultiblockTooltipBuilder`
   (`addInputBus`, `addOutputHatch`, `addEnergyHatch`, `addMaintenanceHatch`, ..., `addMiscHatch`): count string,
   description and hint dots. `tools/game-dump/build.mjs` turns them into `requiredHatches` and hatch zones.
   `node tools/gt-source/hatch-rules.mjs ../gt5u <dump>/multiblocks` lists the controllers with no hatch line
-  (Bricked Blast Furnace, Entropic Processor, PCB Bio Chamber in 5.09.54.205).
+  (Bricked Blast Furnace, Entropic Processor, PCB Bio Chamber in 5.09.54.277).
 
 The tooltip's dot number is the dump's `hint` value plus one: `hatch.hint(2)` in a structure definition shows
 dot 2, `"hint": 1` in the dump, and `.addInputHatch("2", "...", 1, 2, 3)` names dots 1 to 3
@@ -25,11 +25,11 @@ class), and resolves string arguments from literals, `translateToLocal` keys of 
 fields and zero-argument String methods (`anyCasingText()`); text it cannot resolve (a tier read at run time) is
 left out and the dots and count are kept.
 
-The catalog follows GT5-Unofficial **5.09.54.205** (GT:NH 2.9.0-RC-2, StructureLib 1.4.45). A sparse, blob-less
+The catalog follows GT5-Unofficial **5.09.54.277** (GT:NH 2.9.3, StructureLib 1.4.47). A sparse, blob-less
 clone is enough:
 
 ```sh
-git clone --filter=blob:none --no-checkout --depth 1 --branch 5.09.54.205 \
+git clone --filter=blob:none --no-checkout --depth 1 --branch 5.09.54.277 \
   https://github.com/GTNewHorizons/GT5-Unofficial.git ../gt5u
 git -C ../gt5u sparse-checkout set --no-cone '/src/main/java/' '/src/main/resources/assets/*/lang/en_US.lang'
 git -C ../gt5u checkout
@@ -167,7 +167,7 @@ The expression is read as a lambda over `d` (direction), `r` (rotation, the roll
 `d.offsetY == 0`, `d != / == ForgeDirection.X`, `(d.flag & (ForgeDirection.UP.flag | ...)) == 0`, `r.isNotRotated()` /
 `isUpsideDown()` / `isClockwise()` / `isCounterClockwise()`, `f.isNotFlipped()` / `isVerticallyFliped()` /
 `isHorizontallyFlipped()` / `isBothFlipped()`, with `!`, `&&`, `||`, parentheses; as an `IAlignmentLimits` constant
-(`UNLIMITED`, `UPRIGHT`, `NOT_UPSIDE_DOWN`, `FACING_UP`, read from StructureLib 1.4.45's byte code); or as an
+(`UNLIMITED`, `UPRIGHT`, `NOT_UPSIDE_DOWN`, `FACING_UP`, read from StructureLib 1.4.47's byte code); or as an
 `IAlignmentLimits.Builder.allowAll()/denyAll()` chain of `.allow/.deny(ForgeDirection.X | Rotation.X | Flip.X)`. Anything
 else fails the run with the class list (`--partial` writes the rest). A literal `return true/false;` in
 `isRotationChangeAllowed()` / `isFlipChangeAllowed()` replaces StructureLib's default (some other roll / flip is valid at
@@ -180,9 +180,9 @@ With the controller facing horizontally, a state (rotation 0 or 180, flip) is th
 tool replays what a player can set from placement (roll NORMAL, flip NONE): a wrench click on the front is `toolSetRotation(null)`
 (when `isRotationChangeAllowed()`: the first state the limits allow for flip offsets 0..3 and roll offsets 1..3, so it can
 pass through flipped states), a sneaking click toggles the horizontal flip (when `isFlipChangeAllowed()`), a vertical flip is
-never set directly (`MTEEnhancedMultiBlockBase.onWrenchRightClick`, StructureLib 1.4.45 `IAlignment`). It writes the variants
+never set directly (`MTEEnhancedMultiBlockBase.onWrenchRightClick`, StructureLib 1.4.47 `IAlignment`). It writes the variants
 reached; all four reached writes nothing. A controller that can only face up (`d == UP`, the Solar Tower) keeps the vertical
-axis: 0 and, when a flip is allowed, 1. Mapping in 5.09.54.205:
+axis: 0 and, when a flip is allowed, 1. Mapping in 5.09.54.277:
 
 | Limits                                                                                                                   | Variants                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |

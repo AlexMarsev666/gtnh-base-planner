@@ -299,6 +299,39 @@ describe('tiered looks of single-block machines', () => {
     expect(tiered[north]).not.toBe(plain[north]);
   });
 
+  it('draws a port overlay on every face, so it reads as a port from any side', async () => {
+    const p = createDetailedProvider({ loadAtlas });
+    const hull = createDetailedProvider({
+      loadAtlas,
+      manifest: {
+        ...TEXTURES,
+        blocks: {
+          ...TEXTURES.blocks,
+          'test.hull': {
+            side: 'MACHINE_HV_SIDE',
+            top: 'MACHINE_HV_TOP',
+            bottom: 'MACHINE_HV_BOTTOM',
+          },
+        },
+      },
+    });
+    await Promise.all([p.load(), hull.load()]);
+    const port = (facing: 'north' | 'south') =>
+      p.materials({ blockId: 'site.port.fluid', kind: 'controller', facing }, colors);
+    const north = port('north');
+    const south = port('south');
+    const pixels = (m: THREE.Material) => Array.from((mapOf(m)!.image as { data: Uint8Array }).data);
+    const bare = hull.materials({ blockId: 'test.hull', kind: 'casing' }, colors);
+    // All faces carry the overlay: neither the facing side nor any other face is a bare HV hull, and turning
+    // the port around leaves every face the same.
+    for (let i = 0; i < 6; i++) {
+      expect(pixels(north[i])).toEqual(pixels(south[i]));
+      expect(pixels(north[i])).not.toEqual(pixels(bare[i]));
+    }
+    p.dispose();
+    hull.dispose();
+  });
+
   it('draws a transformer low side on every face but the front, top and bottom included', async () => {
     const p = createDetailedProvider({ loadAtlas });
     await p.load();

@@ -16,7 +16,9 @@ import {
   withLinkRemoved,
   withName,
   withPlanAdded,
+  withPortPatched,
   withPortPlaced,
+  withPortRemoved,
   withResourceColor,
   withSiteSize,
 } from './siteActions';
@@ -215,6 +217,37 @@ describe('site actions', () => {
     expect(withPortPlaced(s, id, null)).toBe(s);
     expect(withPortPlaced(s, 'nope', [1, 1])).toBe(s);
     expect(() => validateSiteState(pinned)).not.toThrow();
+  });
+
+  it('turns a port around with its links, voids only outputs and removes a port with its links', () => {
+    let s = two();
+    s = withLinkAdded(s, { port: true }, { group: 'g1' }, { name: 'Iron Dust', kind: 'item' });
+    s = withLinkAdded(s, { group: 'g1' }, { group: 'g2' }, { name: 'Hot Steel Ingot', kind: 'item' });
+    const id = s.ports[0].id;
+    const out = withPortPatched(s, id, { dir: 'out' });
+    expect(out.ports[0].dir).toBe('out');
+    expect(out.links[0]).toMatchObject({ from: { group: 'g1' }, to: { port: id } });
+    expect(() => validateSiteState(out)).not.toThrow();
+    expect(withPortPatched(out, id, { dir: 'out' })).toBe(out);
+    const voided = withPortPatched(out, id, { void: true });
+    expect(voided.ports[0].void).toBe(true);
+    expect(withPortPatched(voided, id, { void: true })).toBe(voided);
+    expect(withPortPatched(voided, id, { void: false }).ports[0]).not.toHaveProperty('void');
+    const input = withPortPatched(voided, id, { dir: 'in' });
+    expect(input.ports[0].dir).toBe('in');
+    expect(input.ports[0]).not.toHaveProperty('void');
+    expect(input.links[0]).toMatchObject({ from: { port: id }, to: { group: 'g1' } });
+    expect(withPortPatched(input, id, { void: true })).toBe(input);
+    expect(() => validateSiteState(input)).not.toThrow();
+    expect(withPortPatched(s, 'nope', { dir: 'out' })).toBe(s);
+
+    const removed = withPortRemoved(input, id);
+    expect(removed.ports).toEqual([]);
+    expect(removed.links).toHaveLength(1);
+    expect(removed.links[0]).toMatchObject({ from: { group: 'g1' }, to: { group: 'g2' } });
+    expect(Object.keys(removed.resources)).toEqual(['item:hot-steel-ingot']);
+    expect(withPortRemoved(removed, id)).toBe(removed);
+    expect(() => validateSiteState(removed)).not.toThrow();
   });
 
   it('clamps size and corridor, names and colours', () => {

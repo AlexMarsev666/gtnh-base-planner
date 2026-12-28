@@ -103,16 +103,21 @@ describe('regions a requirement does not count', () => {
   });
 
   it('leaves the hand-made resizable entries as they were (counted regions are still numbered)', () => {
-    // sha256 prefix of the JSON of every size of each entry, taken with the numbering of every slab region.
+    // Digest every size including numbered slab regions. Ignore the versioned source URL.
     const digest = (id: string) => {
       const d = getMultiblock(id)!;
       return createHash('sha256')
-        .update(JSON.stringify(resizeSteps(d.resize!).map((n) => sizedDef(d, n))))
+        .update(
+          JSON.stringify(
+            resizeSteps(d.resize!).map((n) => sizedDef(d, n)),
+            (key, value) => (key === 'source' ? undefined : value),
+          ),
+        )
         .digest('hex')
         .slice(0, 16);
     };
-    expect(digest('assembly-line')).toBe('af8fad7d74956255');
-    expect(digest('distillation-tower')).toBe('054a1efbe2dbca35');
+    expect(digest('assembly-line')).toBe('109477b08f172eba');
+    expect(digest('distillation-tower')).toBe('4a027f0b06a25247');
   });
 });
 

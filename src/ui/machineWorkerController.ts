@@ -3,7 +3,7 @@ import type { PlanState } from '../model/plan/types';
 import type { MachineWorkerRequest, MachineWorkerResponse } from './machineWorkerHandler';
 import { notify, warnOnce } from './notices';
 import type { PipelineResult, createPipeline } from './pipelineCore';
-import { defaultSiteWorker } from './siteWorkerController';
+import { connectWorker, defaultSiteWorker, type WorkerChannel } from './workerChannel';
 
 /** A machine build to run: the plan and the pipe / cable / below toggles. */
 export interface MachineRequest {
@@ -62,7 +62,7 @@ export function createMachineWorkerController(
   events: MachineWorkerEvents,
   { createWorker = defaultSiteWorker, run, now = Date.now }: MachineWorkerOptions,
 ): MachineWorkerController {
-  let worker: Worker | null = null;
+  let worker: WorkerChannel<MachineWorkerRequest> | null = null;
   /** No worker could be created: build everything here, routing included. */
   let unavailable = false;
   /** The worker died: build here, without routing. */
@@ -100,7 +100,7 @@ export function createMachineWorkerController(
     if (req) buildHere(req, false);
   }
 
-  function startWorker(): Worker | null {
+  function startWorker(): WorkerChannel<MachineWorkerRequest> | null {
     if (worker) return worker;
     let w: Worker | null = null;
     try {
@@ -112,29 +112,27 @@ export function createMachineWorkerController(
       unavailable = true;
       return null;
     }
-    worker = w;
-    w.onmessage = (e: MessageEvent<MachineWorkerResponse>) => {
-      const msg = e.data;
-      const job = inFlight;
-      if (!job || msg.id !== job.id) return;
-      if ('partial' in msg && msg.partial) {
-        // The routed build of the same request is still coming; a newer request makes this one stale.
-        if (!queued) events.onResult(msg.machine, { pending: true });
-        return;
-      }
-      inFlight = null;
-      if ('error' in msg) {
-        warnOnce('machine build', msg.error);
-        events.onResult(failed(msg.error), { pending: false });
-      } else events.onResult(msg.machine, { pending: false });
-      sendQueued();
-    };
-    w.onerror = (e) => {
-      e.preventDefault?.();
-      fallBack(e.message || 'Machine worker failed');
-    };
-    w.onmessageerror = () => fallBack('Machine worker message could not be read');
-    return w;
+    worker = connectWorker<MachineWorkerRequest, MachineWorkerResponse>(
+      w,
+      'Machine',
+      (msg) => {
+        const job = inFlight;
+        if (!job || msg.id !== job.id) return;
+        if ('partial' in msg && msg.partial) {
+          // The routed build of the same request is still coming; a newer request makes this one stale.
+          if (!queued) events.onResult(msg.machine, { pending: true });
+          return;
+        }
+        inFlight = null;
+        if ('error' in msg) {
+          warnOnce('machine build', msg.error);
+          events.onResult(failed(msg.error), { pending: false });
+        } else events.onResult(msg.machine, { pending: false });
+        sendQueued();
+      },
+      fallBack,
+    );
+    return worker;
   }
 
   function sendQueued(): void {
@@ -151,14 +149,7 @@ export function createMachineWorkerController(
       return;
     }
     inFlight = { id: ++nextId, req, startedAt: now() };
-    const msg: MachineWorkerRequest = { id: inFlight.id, type: 'machine', ...req };
-    try {
-      w.postMessage(msg);
-    } catch (err) {
-      // Not cloneable (should not happen: plans are plain data).
-      queued = req;
-      fallBack(err);
-    }
+    w.post({ id: inFlight.id, type: 'machine', ...req });
   }
 
   return {

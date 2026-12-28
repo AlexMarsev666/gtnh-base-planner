@@ -196,6 +196,27 @@ select {
   }
 }
 
+/* Machine and hatch settings share the same drawer. */
+.machine-settings > section {
+  margin-top: 36px;
+}
+.machine-settings > section > h2 {
+  margin: 0 0 14px;
+}
+.machine-settings > section > .hint {
+  margin: 10px 0 0;
+}
+.machine-settings > section > .rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 640px) {
+  .machine-settings > section {
+    margin-top: 20px;
+  }
+}
+
 /* Shared spacing and list styles of the group inspector and its tabs. Low-specificity selectors
    (`:where`) so a component's own scoped rule still wins for a variant. */
 .inspector :where(.sub) {

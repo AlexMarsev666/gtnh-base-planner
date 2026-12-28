@@ -1,7 +1,7 @@
 import { TIERS, type Tier } from '../model/core/types';
 
 /**
- * The tier of the glasses GT registers as tiered (`GlassTier.RegisterGlassTiers`, GT5-Unofficial 5.09.54.205),
+ * The tier of the glasses GT registers as tiered (`GlassTier.RegisterGlassTiers`, GT5-Unofficial 5.09.54.277),
  * by block id. A multiblock that limits its hatches by glass (`MultiblockDef.glassTierLimits`) refuses to form
  * when a hatch outruns the glass. Glass that is not listed (the planner's own `gt.glass.reinforced` stand-in,
  * other mods' glass) has no known tier.

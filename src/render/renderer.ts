@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { JUNCTION_COLOR } from '../model/colors';
-import { dirVec, key } from '../model/geometry';
-import { isCable } from '../model/routing/kinds';
-import type { Dir, Vec3, ViewMode } from '../model/core/types';
-import type { SceneModel, Voxel } from '../model/render/types';
+import { createSiteGround } from './siteGround';
+import { createPipeRenderer, type PipeBatch } from './pipes';
+import type { Vec3, ViewMode } from '../model/core/types';
+import type { SceneModel } from '../model/render/types';
 import { DEFAULT_PHI, DEFAULT_THETA, fitPoints, fitView, OrbitControls } from './controls';
-import { boxEdges, center, dirVector, disposeObjectTree, visualKey } from './geometry';
+import { center, dirVector, disposeObjectTree, visualKey } from './geometry';
 import type { BlockVisual, MaterialProvider } from './materials';
 import {
   AXIS_COLORS,
@@ -16,7 +15,8 @@ import {
   sizeLabel,
   textSprite,
 } from './overlay';
-import { choosePick, type PickHit } from './pick';
+import { createSelectionLayer } from './selectionLayer';
+import { createScenePointer, type VoxelBatch } from './scenePointer';
 import { createSimpleProvider } from './simple';
 
 export interface RendererOptions {
@@ -78,42 +78,11 @@ export interface RendererDebug {
 }
 
 const CASING_XRAY_OPACITY = 0.1;
-/** A floor with pipes under it is drawn this see-through, like the plain ground then. */
-const FLOOR_SEE_THROUGH_OPACITY = 0.55;
 const CONFLICT_COLOR = '#e5484d';
-const SELECT_TINT = '#3b82f6';
-const SELECT_LINE = '#111111';
-/** Pipe thickness: square like GT pipes, 6/16 of a block (a small pipe). */
-const PIPE_WIDTH = 6 / 16;
-/** A pipe junction block is a little thicker than the pipes that merge into it. */
-const JUNCTION_WIDTH = PIPE_WIDTH * 1.35;
-/** Cable thickness: thinner than pipes (a 2x GT cable), so the two read apart at a glance. */
-const CABLE_WIDTH = 3 / 16;
-/** Flow arrows: wider than a pipe so they show around it, and their speed (blocks per second). */
-const FLOW_RADIUS = 0.25;
-const FLOW_LENGTH = 0.34;
-const FLOW_SPEED = 1.2;
-const DIM_OPACITY = 0.14;
-const GRID_COLOR = '#e4e2dd';
-const SITE_EDGE_COLOR = '#8f8b84';
-const SITE_FLOOR_COLOR = '#f6f5f2';
 /** Dimension lines beside the build or site: colours, and gap from the edge (blocks). */
 const DIM_COLOR = '#aaa69f';
 const DIM_GAP = 1.2;
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
-
-interface VoxelBatch {
-  mesh: THREE.InstancedMesh;
-  /** Instance id -> index into `model.voxels`. */
-  indices: number[];
-  kind: Voxel['kind'];
-  conflict: boolean;
-  /** A single material when all six faces match (one draw call instead of six). */
-  baseMaterials: THREE.Material | THREE.Material[];
-  /** Drawn see-through (glass): a click goes on to what is behind it, like for a faded block. */
-  glass: boolean;
-}
 
 /**
  * UNIT 6 — Three.js renderer. Must not produce a mirrored image (right-handed, Y up).
@@ -144,77 +113,27 @@ export function createRenderer(
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 5000);
   const content = new THREE.Group();
-  const selection = new THREE.Group();
-  /** The highlighted hatch cells; unlike the selection it never moves with a drag. */
-  const marks = new THREE.Group();
-  scene.add(content, selection, marks);
-
   const gizmo = buildGizmo();
   const half = GIZMO_SPAN / 2;
   const gizmoCamera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 10);
 
   // Shared geometries and renderer-owned materials (provider materials are never disposed here).
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const highlights = createSelectionLayer(boxGeo);
+  scene.add(content, highlights.selection, highlights.marks);
   // Pipes and markers are a few pixels wide on screen: modest segment counts keep large plans light.
   const discGeo = new THREE.CircleGeometry(0.19, 20);
   const ringGeo = new THREE.RingGeometry(0.19, 0.28, 24);
   const thinRingGeo = new THREE.RingGeometry(0.19, 0.235, 24);
-  const pipeGeo = new THREE.BoxGeometry(PIPE_WIDTH, 1, PIPE_WIDTH);
-  const jointGeo = new THREE.BoxGeometry(PIPE_WIDTH, PIPE_WIDTH, PIPE_WIDTH);
+  const pipes = createPipeRenderer();
   const conflictMat = new THREE.MeshLambertMaterial({ color: CONFLICT_COLOR });
   const markerOpts = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   const discMat = new THREE.MeshBasicMaterial({ color: 0xffffff, ...markerOpts });
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, ...markerOpts });
-  const pipeMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const pipeDimMat = new THREE.MeshLambertMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: DIM_OPACITY,
-    depthWrite: false,
-  });
-  const flowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const gridMat = new THREE.LineBasicMaterial({ color: GRID_COLOR });
-  const edgeMat = new THREE.LineBasicMaterial({ color: SITE_EDGE_COLOR });
+  const ground = createSiteGround(content);
   const dimMat = new THREE.LineBasicMaterial({ color: DIM_COLOR });
-  const floorMat = new THREE.MeshBasicMaterial({
-    color: SITE_FLOOR_COLOR,
-    polygonOffset: true,
-    polygonOffsetFactor: 2,
-    polygonOffsetUnits: 2,
-  });
-  const floorSeeThroughMat = new THREE.MeshBasicMaterial({
-    color: SITE_FLOOR_COLOR,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: 2,
-    polygonOffsetUnits: 2,
-  });
-  const tintMat = new THREE.MeshBasicMaterial({
-    color: SELECT_TINT,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-  });
-  const lineMat = new THREE.LineBasicMaterial({ color: SELECT_LINE });
-  const flowGeo = new THREE.ConeGeometry(FLOW_RADIUS, FLOW_LENGTH, 10);
-  const ownedMaterials: THREE.Material[] = [
-    conflictMat,
-    discMat,
-    ringMat,
-    pipeMat,
-    pipeDimMat,
-    flowMat,
-    gridMat,
-    edgeMat,
-    dimMat,
-    floorMat,
-    floorSeeThroughMat,
-    tintMat,
-    lineMat,
-  ];
-  const sharedGeometries = [boxGeo, discGeo, ringGeo, thinRingGeo, pipeGeo, jointGeo, flowGeo];
+  const ownedMaterials: THREE.Material[] = [conflictMat, discMat, ringMat, dimMat];
+  const sharedGeometries = [boxGeo, discGeo, ringGeo, thinRingGeo];
 
   const simpleProvider = createSimpleProvider();
   let detailedProvider: MaterialProvider | null = null;
@@ -227,21 +146,9 @@ export function createRenderer(
   let points: THREE.Vector3[] = scenePoints(null);
   let batches: VoxelBatch[] = [];
   /** Pipe meshes and the net id of each instance, for picking. */
-  let pipeBatches: { mesh: THREE.InstancedMesh; netIds: number[]; dim: boolean }[] = [];
-  /** Flow arrows: one instance per directed step, moved every frame while animating. */
-  /** The floor's meshes, kept across rebuilds (see `buildFloor`). */
-  let floorCache: {
-    key: string;
-    group: THREE.Group;
-    geometries: THREE.BufferGeometry[];
-    materials: THREE.Material[];
-  } | null = null;
-  let flows: {
-    mesh: THREE.InstancedMesh;
-    steps: { a: THREE.Vector3; d: THREE.Vector3; q: THREE.Quaternion }[];
-  } | null = null;
+  let pipeBatches: PipeBatch[] = [];
+  let updateFlows: ((on: boolean) => void) | null = null;
   let flowOn = true;
-  const clock = typeof performance === 'undefined' ? () => Date.now() : () => performance.now();
   let selected = new Set<number>();
   let marked: readonly Vec3[] = [];
   let xray = false;
@@ -254,17 +161,15 @@ export function createRenderer(
   let width = 0;
   let height = 0;
   let inset = { left: 0, right: 0, bottom: 0, top: 0 };
-  let dragEnabled = false;
-  /** A drag of the selection: the ground plane at the grabbed height, where it was grabbed, the offset. */
-  let drag: { plane: THREE.Plane; start: THREE.Vector3; dx: number; dz: number } | null = null;
 
-  const controls = new OrbitControls(canvas, camera, {
-    onChange: requestRender,
-    onClick: pick,
-    onPressStart: startDrag,
-    onDrag: moveDrag,
-    onDragEnd: endDrag,
+  const pointer = createScenePointer(canvas, camera, options, {
+    targets: () => ({ model, selected, batches, pipeBatches }),
+    isFaded,
+    offset: highlights.offset,
+    requestRender,
+    cancelDrag: () => controls.cancelDrag(),
   });
+  const controls = new OrbitControls(canvas, camera, { onChange: requestRender, ...pointer.handlers });
   const stopAutoFit = (): void => {
     autoFit = false;
   };
@@ -288,7 +193,7 @@ export function createRenderer(
       frame = 0;
       draw();
       // Flow arrows keep moving: draw again next frame while they are shown and the page is visible.
-      if (flows && flowOn && !(typeof document !== 'undefined' && document.hidden)) requestRender();
+      if (updateFlows && flowOn && !(typeof document !== 'undefined' && document.hidden)) requestRender();
     });
   }
 
@@ -330,22 +235,9 @@ export function createRenderer(
     }
   }
 
-  function updateFlows(): void {
-    if (!flows) return;
-    const t = flowOn ? ((clock() / 1000) * FLOW_SPEED) % 1 : 0.5;
-    const m = new THREE.Matrix4();
-    const one = new THREE.Vector3(1, 1, 1);
-    const p = new THREE.Vector3();
-    flows.steps.forEach((s, i) => {
-      p.copy(s.a).addScaledVector(s.d, t);
-      flows!.mesh.setMatrixAt(i, m.compose(p, s.q, one));
-    });
-    flows.mesh.instanceMatrix.needsUpdate = true;
-  }
-
   function draw(): void {
     if (disposed) return;
-    updateFlows();
+    updateFlows?.(flowOn);
     gl.info.reset();
     camera.updateMatrixWorld();
     declutterLabels();
@@ -451,7 +343,7 @@ export function createRenderer(
     }
     batches = [];
     pipeBatches = [];
-    flows = null;
+    updateFlows = null;
     for (const m of xrayMaterials.values()) m.dispose();
     xrayMaterials.clear();
   }
@@ -580,292 +472,6 @@ export function createRenderer(
   }
 
   /**
-   * Pipes as square beams through cell centres, like GT pipes. Straight runs are merged into one beam; each
-   * beam reaches half a pipe width past its end cells, so bends and junctions close into solid corners.
-   * A path of a single cell is a cube. Cables (energy, dynamo) use the same shapes, thinner.
-   */
-  function buildPipes(m: SceneModel): void {
-    if (!m.pipes || m.pipes.length === 0) return;
-    /** `w`: section scale relative to `PIPE_WIDTH`. */
-    const segments: {
-      a: THREE.Vector3;
-      b: THREE.Vector3;
-      color: string;
-      w: number;
-      net: number;
-      dim: boolean;
-    }[] = [];
-    const cubes: { p: THREE.Vector3; color: string; w: number; net: number; dim: boolean }[] = [];
-    const steps: { a: THREE.Vector3; d: THREE.Vector3; q: THREE.Quaternion; color: string }[] = [];
-    const junctions = m.junctions ?? [];
-    const joinCells = new Set(junctions.map((j) => key(j.cell)));
-    const joinHatches = new Set(junctions.map((j) => key(j.hatch)));
-    /** Beams that end at a junction stop at the face of its cube (a hair inside, so no gap shows). */
-    const junctionReach = (): number => -(JUNCTION_WIDTH / 2) + 0.005;
-    m.pipes.forEach((net, ni) => {
-      const color = net.color ?? m.colors[net.kind];
-      const netId = net.id ?? -1 - ni;
-      const dim = !!net.dim;
-      const w = isCable(net.kind) ? CABLE_WIDTH / PIPE_WIDTH : 1;
-      const half = (PIPE_WIDTH * w) / 2;
-      /** A beam from `a` to `b`, lengthened by `extA` / `extB` beyond them. */
-      const beam = (a: THREE.Vector3, b: THREE.Vector3, extA: number, extB: number): void => {
-        const dir = new THREE.Vector3().subVectors(b, a).normalize();
-        segments.push({
-          a: a.clone().addScaledVector(dir, -extA),
-          b: b.clone().addScaledVector(dir, extB),
-          color,
-          w,
-          net: netId,
-          dim,
-        });
-      };
-      const cells = new Set<string>();
-      for (const path of net.paths) {
-        path.forEach((p) => cells.add(key(p)));
-        const pts = path.map(center);
-        const joined = (p: Vec3): boolean => joinCells.has(key(p));
-        if (pts.length === 1 && !joined(path[0])) cubes.push({ p: pts[0], color, w, net: netId, dim });
-        let start = 0;
-        for (let i = 1; i < pts.length; i++) {
-          const last = i === pts.length - 1;
-          const bend =
-            !last &&
-            new THREE.Vector3()
-              .subVectors(pts[i], pts[i - 1])
-              .normalize()
-              .distanceTo(new THREE.Vector3().subVectors(pts[i + 1], pts[i]).normalize()) > 1e-6;
-          if (last || bend) {
-            beam(
-              pts[start],
-              pts[i],
-              joined(path[start]) ? junctionReach() : half,
-              joined(path[i]) ? junctionReach() : half,
-            );
-            start = i;
-          }
-        }
-      }
-      // Stubs from each hatch face to the pipe cell in front of it (starting at the face, not inside it).
-      for (const h of m.hatches) {
-        if (h.net !== undefined && net.id !== undefined ? h.net !== net.id : h.kind !== net.kind) continue;
-        const v = dirVec(h.face);
-        const front: Vec3 = [h.cell[0] + v[0], h.cell[1] + v[1], h.cell[2] + v[2]];
-        if (!cells.has(key(front)) || (joinCells.has(key(front)) && joinHatches.has(key(h.cell)))) continue;
-        beam(center(h.cell).addScaledVector(dirVector(h.face), 0.5), center(front), 0, half);
-      }
-      if (!dim)
-        for (const [a, b] of net.flows ?? []) {
-          const pa = center(a);
-          const d = center(b).sub(pa);
-          steps.push({
-            a: pa,
-            d,
-            q: new THREE.Quaternion().setFromUnitVectors(Y_AXIS, d.clone().normalize()),
-            color,
-          });
-        }
-    });
-    // One neutral block where the nets of a multi-item hatch merge, and one stub from it to the hatch face.
-    for (const j of junctions) {
-      const p = center(j.cell);
-      cubes.push({ p, color: JUNCTION_COLOR, w: JUNCTION_WIDTH / PIPE_WIDTH, net: -1, dim: !!j.dim });
-      segments.push({
-        a: center(j.hatch).addScaledVector(dirVector(j.face), 0.5),
-        b: p.clone().addScaledVector(dirVector(j.face), JUNCTION_WIDTH / 2 - 0.005),
-        color: JUNCTION_COLOR,
-        w: 1,
-        net: -1,
-        dim: !!j.dim,
-      });
-    }
-    const matrix = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
-    const color = new THREE.Color();
-    for (const dim of [false, true]) {
-      const list = segments.filter((s) => s.dim === dim);
-      if (list.length === 0) continue;
-      const beams = new THREE.InstancedMesh(pipeGeo, dim ? pipeDimMat : pipeMat, list.length);
-      list.forEach((s, i) => {
-        const d = new THREE.Vector3().subVectors(s.b, s.a);
-        const len = d.length();
-        // Beams are axis-aligned, so turning +Y onto the run keeps the square section axis-aligned too.
-        q.setFromUnitVectors(Y_AXIS, len > 0 ? d.divideScalar(len) : Y_AXIS);
-        matrix.compose(
-          new THREE.Vector3().addVectors(s.a, s.b).multiplyScalar(0.5),
-          q,
-          scale.set(s.w, len, s.w),
-        );
-        beams.setMatrixAt(i, matrix);
-        beams.setColorAt(i, color.set(s.color));
-      });
-      beams.instanceMatrix.needsUpdate = true;
-      if (beams.instanceColor) beams.instanceColor.needsUpdate = true;
-      beams.computeBoundingSphere();
-      if (dim) beams.renderOrder = 1;
-      content.add(beams);
-      pipeBatches.push({ mesh: beams, netIds: list.map((s) => s.net), dim });
-    }
-    for (const dim of [false, true]) {
-      const list = cubes.filter((c) => c.dim === dim);
-      if (list.length === 0) continue;
-      const mesh = new THREE.InstancedMesh(jointGeo, dim ? pipeDimMat : pipeMat, list.length);
-      list.forEach((c, i) => {
-        mesh.setMatrixAt(i, matrix.makeScale(c.w, c.w, c.w).setPosition(c.p.x, c.p.y, c.p.z));
-        mesh.setColorAt(i, color.set(c.color));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      if (dim) mesh.renderOrder = 1;
-      content.add(mesh);
-      pipeBatches.push({ mesh, netIds: list.map((c) => c.net), dim });
-    }
-    if (steps.length > 0) {
-      const mesh = new THREE.InstancedMesh(flowGeo, flowMat, steps.length);
-      steps.forEach((st, i) => {
-        // A lighter shade of the pipe colour reads as "something moving inside".
-        mesh.setColorAt(i, color.set(st.color).lerp(new THREE.Color('#ffffff'), 0.55));
-      });
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.frustumCulled = false;
-      content.add(mesh);
-      flows = { mesh, steps };
-      updateFlows();
-    }
-  }
-
-  /** Whether any pipe or cable runs below the ground (y < 0). */
-  function hasTrench(m: SceneModel): boolean {
-    return (m.pipes ?? []).some((n) => n.paths.some((path) => path.some((c) => c[1] < 0)));
-  }
-
-  /**
-   * The site's ground: a light floor (a plane; a floor of blocks replaces it, see `buildFloor`), a faint block
-   * grid and a darker outline (above the floor blocks, on y = 0).
-   */
-  function buildSite(m: SceneModel): void {
-    if (!m.site) return;
-    const [w, d] = m.site.size;
-    if (!m.floor) {
-      // Pipes in a trench under the ground show through a see-through floor.
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, d),
-        hasTrench(m) ? floorSeeThroughMat : floorMat,
-      );
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.set(w / 2, 0, d / 2);
-      content.add(floor);
-    }
-    const y = 0.003;
-    const grid: number[] = [];
-    for (let x = 1; x < w; x++) grid.push(x, y, 0, x, y, d);
-    for (let z = 1; z < d; z++) grid.push(0, y, z, w, y, z);
-    const gridGeo = new THREE.BufferGeometry();
-    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3));
-    content.add(new THREE.LineSegments(gridGeo, gridMat));
-    const edge = [0, y, 0, w, y, 0, w, y, 0, w, y, d, w, y, d, 0, y, d, 0, y, d, 0, y, 0];
-    const edgeGeo = new THREE.BufferGeometry();
-    edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
-    content.add(new THREE.LineSegments(edgeGeo, edgeMat));
-  }
-
-  /**
-   * The floor layer of a site: the top face of every block and the four outer sides of the slab, none at the
-   * holes pipes and cables make (the faces inside are never seen). It is not pickable (it is not in `batches`),
-   * turns see-through when something runs under it, and is kept between rebuilds while its inputs stay the same.
-   */
-  function buildFloor(m: SceneModel): void {
-    const f = m.floor;
-    if (!f) return;
-    const [w, d] = f.size;
-    const see = hasTrench(m);
-    const k = `${f.blockId}|${w}|${d}|${see ? 1 : 0}|${provider.mode}|${f.holes.join(';')}`;
-    if (floorCache?.key !== k) {
-      disposeFloor();
-      floorCache = { key: k, ...makeFloor(m, f, see) };
-    }
-    content.add(floorCache.group);
-  }
-
-  function makeFloor(
-    m: SceneModel,
-    f: NonNullable<SceneModel['floor']>,
-    see: boolean,
-  ): { group: THREE.Group; geometries: THREE.BufferGeometry[]; materials: THREE.Material[] } {
-    const [w, d] = f.size;
-    const hole = new Set<number>();
-    for (const [x, z] of f.holes) if (x >= 0 && x < w && z >= 0 && z < d) hole.add(x + w * z);
-    const faces = provider.materials({ blockId: f.blockId, kind: 'casing' }, m.colors);
-    // Own copies: the floor sits just behind the grid lines, and may be see-through, unlike the voxels.
-    const own = (face: THREE.Material): THREE.Material => {
-      const c = face.clone();
-      c.polygonOffset = true;
-      c.polygonOffsetFactor = 2;
-      c.polygonOffsetUnits = 2;
-      if (see) {
-        c.transparent = true;
-        c.opacity = FLOOR_SEE_THROUGH_OPACITY;
-        c.depthWrite = false;
-      }
-      return c;
-    };
-    // BoxGeometry face order: +x, -x, +y, -y, +z, -z.
-    const topMat = own(faces[2] ?? faces[0]);
-    const sideMat = own(faces[4] ?? faces[0]);
-    const top = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const side = new THREE.PlaneGeometry(1, 1);
-    const tops = new THREE.InstancedMesh(top, topMat, w * d - hole.size);
-    const matrix = new THREE.Matrix4();
-    let n = 0;
-    for (let z = 0; z < d; z++)
-      for (let x = 0; x < w; x++)
-        if (!hole.has(x + w * z) && n < tops.instanceMatrix.count)
-          tops.setMatrixAt(n++, matrix.makeTranslation(x + 0.5, f.y + 1, z + 0.5));
-    tops.count = n;
-    tops.instanceMatrix.needsUpdate = true;
-    tops.computeBoundingSphere();
-    // Sides of the edge blocks facing outwards: the plane faces +z, turned about Y to the side it is on.
-    const edges: { x: number; z: number; turn: number; at: [number, number] }[] = [];
-    for (let x = 0; x < w; x++) {
-      edges.push({ x, z: 0, turn: Math.PI, at: [x + 0.5, 0] });
-      edges.push({ x, z: d - 1, turn: 0, at: [x + 0.5, d] });
-    }
-    for (let z = 0; z < d; z++) {
-      edges.push({ x: 0, z, turn: -Math.PI / 2, at: [0, z + 0.5] });
-      edges.push({ x: w - 1, z, turn: Math.PI / 2, at: [w, z + 0.5] });
-    }
-    const shown = edges.filter((e) => !hole.has(e.x + w * e.z));
-    const sides = new THREE.InstancedMesh(side, sideMat, shown.length);
-    const q = new THREE.Quaternion();
-    const one = new THREE.Vector3(1, 1, 1);
-    shown.forEach((e, i) =>
-      sides.setMatrixAt(
-        i,
-        matrix.compose(
-          new THREE.Vector3(e.at[0], f.y + 0.5, e.at[1]),
-          q.setFromAxisAngle(Y_AXIS, e.turn),
-          one,
-        ),
-      ),
-    );
-    sides.instanceMatrix.needsUpdate = true;
-    sides.computeBoundingSphere();
-    const group = new THREE.Group();
-    group.add(tops, sides);
-    return { group, geometries: [top, side], materials: [topMat, sideMat] };
-  }
-
-  function disposeFloor(): void {
-    if (!floorCache) return;
-    for (const mesh of floorCache.group.children) if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
-    for (const g of floorCache.geometries) g.dispose();
-    for (const mat of floorCache.materials) mat.dispose();
-    floorCache = null;
-  }
-
-  /**
    * Grey dimension lines beside the south edge (width, along X) and the east edge (depth, along Z), the
    * sides the default camera looks at, each with end ticks and its label in the middle.
    */
@@ -918,181 +524,23 @@ export function createRenderer(
   function rebuild(): void {
     labelView = '';
     clearContent();
-    if (!model?.floor) disposeFloor();
+    ground.build(model, provider);
     if (model) {
-      buildSite(model);
-      buildFloor(model);
       buildDimensions(model);
       buildVoxels(model);
       buildHatchMarkers(model);
-      buildPipes(model);
+      if (model.pipes?.length) {
+        const result = pipes.build(model, content);
+        pipeBatches = result.batches;
+        updateFlows = result.updateFlows;
+        updateFlows?.(flowOn);
+      }
       buildLabels(model);
     }
     applyXray();
-    rebuildSelection();
-    rebuildMarks();
+    highlights.showUnits(model, selected);
+    highlights.showCells(marked);
     requestRender();
-  }
-
-  function rebuildSelection(): void {
-    disposeSelection();
-    selection.position.set(0, 0, 0);
-    marks.position.set(0, 0, 0);
-    if (!model || selected.size === 0) return;
-    const voxels = model.voxels.filter((v) => v.unitIds.some((id) => selected.has(id)));
-    if (voxels.length === 0) return;
-
-    const tint = new THREE.InstancedMesh(boxGeo, tintMat, voxels.length);
-    const matrix = new THREE.Matrix4();
-    const s = new THREE.Vector3(1.03, 1.03, 1.03);
-    const q = new THREE.Quaternion();
-    voxels.forEach((v, i) => tint.setMatrixAt(i, matrix.compose(center(v.pos), q, s)));
-    tint.instanceMatrix.needsUpdate = true;
-    tint.computeBoundingSphere();
-    tint.renderOrder = 2;
-
-    // One outline box per selected unit around its cells.
-    const boxes = new Map<number, THREE.Box3>();
-    for (const v of voxels)
-      for (const id of v.unitIds) {
-        if (!selected.has(id)) continue;
-        let b = boxes.get(id);
-        if (!b) boxes.set(id, (b = new THREE.Box3()));
-        b.expandByPoint(new THREE.Vector3(...v.pos)).expandByPoint(center(v.pos).addScalar(0.5));
-      }
-    for (const box of boxes.values()) box.expandByScalar(0.035);
-    const positions = boxEdges([...boxes.values()]);
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    const lines = new THREE.LineSegments(lineGeo, lineMat);
-    lines.renderOrder = 3;
-    selection.add(tint, lines);
-  }
-
-  function disposeGroup(group: THREE.Group): void {
-    for (const child of [...group.children]) {
-      group.remove(child);
-      if (child instanceof THREE.InstancedMesh) child.dispose();
-      else if (child instanceof THREE.LineSegments) child.geometry.dispose();
-    }
-  }
-  const disposeSelection = (): void => disposeGroup(selection);
-
-  /** A tint and an outline, a little bigger than the cell, around each marked cell (the selected hatch). */
-  function rebuildMarks(): void {
-    disposeGroup(marks);
-    if (marked.length === 0) return;
-    const tint = new THREE.InstancedMesh(boxGeo, tintMat, marked.length);
-    const matrix = new THREE.Matrix4();
-    const size = new THREE.Vector3(1.1, 1.1, 1.1);
-    const q = new THREE.Quaternion();
-    marked.forEach((c, i) => tint.setMatrixAt(i, matrix.compose(center(c), q, size)));
-    tint.instanceMatrix.needsUpdate = true;
-    tint.computeBoundingSphere();
-    tint.renderOrder = 2;
-    const boxes = marked.map((c) =>
-      new THREE.Box3(new THREE.Vector3(...c), center(c).addScalar(0.5)).expandByScalar(0.06),
-    );
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(boxEdges(boxes), 3));
-    const lines = new THREE.LineSegments(lineGeo, lineMat);
-    lines.renderOrder = 3;
-    marks.add(tint, lines);
-  }
-
-  // ---------------------------------------------------------------- picking
-
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-
-  /** Aim the ray through the pointer; false when the canvas has no size. */
-  function aim(e: PointerEvent): boolean {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return false;
-    ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
-    return true;
-  }
-
-  interface Found {
-    hit: THREE.Intersection;
-    pipes?: (typeof pipeBatches)[number];
-    voxels?: (typeof batches)[number];
-  }
-
-  /** What the (already aimed) ray hits: the nearest solid thing, else the nearest faded one. */
-  function hitsUnderPointer(): Found | undefined {
-    const hits: (Found & PickHit)[] = [];
-    for (const hit of raycaster.intersectObjects(
-      [...batches.map((b) => b.mesh), ...pipeBatches.map((b) => b.mesh)],
-      false,
-    )) {
-      if (hit.instanceId === undefined) continue;
-      const pipes = pipeBatches.find((b) => b.mesh === hit.object);
-      if (pipes) {
-        hits.push({ hit, pipes, translucent: pipes.dim });
-        continue;
-      }
-      const voxels = batches.find((b) => b.mesh === hit.object);
-      if (voxels) hits.push({ hit, voxels, translucent: voxels.glass || isFaded(voxels) });
-    }
-    return choosePick(hits);
-  }
-
-  function startDrag(e: PointerEvent): boolean {
-    if (!dragEnabled || !options.onMoveSelection || !model || selected.size === 0 || !aim(e)) return false;
-    const found = hitsUnderPointer();
-    const hit = found?.hit;
-    const batch = found?.voxels;
-    if (!hit || !batch) return false;
-    const voxel = model.voxels[batch.indices[hit.instanceId!]];
-    if (!voxel.unitIds.some((id) => selected.has(id))) return false;
-    const plane = new THREE.Plane(Y_AXIS, -hit.point.y);
-    drag = { plane, start: hit.point.clone(), dx: 0, dz: 0 };
-    canvas.style.cursor = 'grabbing';
-    window.addEventListener('keydown', onDragKey, true);
-    return true;
-  }
-
-  function moveDrag(e: PointerEvent): void {
-    if (!drag || !aim(e)) return;
-    const p = raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
-    if (!p) return;
-    const dx = Math.round(p.x - drag.start.x);
-    const dz = Math.round(p.z - drag.start.z);
-    if (dx === drag.dx && dz === drag.dz) return;
-    drag.dx = dx;
-    drag.dz = dz;
-    selection.position.set(dx, 0, dz);
-    marks.position.set(dx, 0, dz);
-    options.onDragOffset?.([dx, dz]);
-    requestRender();
-  }
-
-  function endDrag(e: PointerEvent | null, cancelled: boolean): void {
-    const d = drag;
-    drag = null;
-    canvas.style.cursor = '';
-    window.removeEventListener('keydown', onDragKey, true);
-    options.onDragOffset?.(null);
-    if (!d) return;
-    if (cancelled || (d.dx === 0 && d.dz === 0)) {
-      selection.position.set(0, 0, 0);
-      marks.position.set(0, 0, 0);
-      requestRender();
-      // A press on the selection that did not move is a click.
-      if (!cancelled && e) pick(e);
-      return;
-    }
-    options.onMoveSelection?.(d.dx, d.dz);
-  }
-
-  /** Escape during a drag puts the selection back. */
-  function onDragKey(e: KeyboardEvent): void {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    controls.cancelDrag();
   }
 
   function applyInset(): void {
@@ -1108,29 +556,6 @@ export function createRenderer(
       );
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
-  }
-
-  function pick(e: PointerEvent): void {
-    if (!options.onPick || !model) return;
-    if (!aim(e)) return;
-    const found = hitsUnderPointer();
-    if (found?.pipes) {
-      const id = found.pipes.netIds[found.hit.instanceId!];
-      options.onPick([]);
-      options.onPickNet?.(id >= 0 ? id : null);
-      options.onPickHatch?.(null);
-      return;
-    }
-    if (found?.voxels) {
-      const voxel = model.voxels[found.voxels.indices[found.hit.instanceId!]];
-      options.onPick([...voxel.unitIds]);
-      options.onPickNet?.(null);
-      options.onPickHatch?.(voxel.kind === 'hatch' ? voxel.pos : null);
-      return;
-    }
-    options.onPick([]);
-    options.onPickNet?.(null);
-    options.onPickHatch?.(null);
   }
 
   // ---------------------------------------------------------------- public API
@@ -1197,7 +622,7 @@ export function createRenderer(
       // The same selection again (e.g. a new build of the same group) keeps a dragged outline in place.
       if (unitIds.length === selected.size && unitIds.every((id) => selected.has(id))) return;
       selected = new Set(unitIds);
-      rebuildSelection();
+      highlights.showUnits(model, selected);
       requestRender();
     },
 
@@ -1205,7 +630,7 @@ export function createRenderer(
       if (cells.length === marked.length && cells.every((c, i) => c.every((n, a) => n === marked[i][a])))
         return;
       marked = cells.map((c) => [...c] as Vec3);
-      rebuildMarks();
+      highlights.showCells(marked);
       requestRender();
     },
 
@@ -1222,10 +647,7 @@ export function createRenderer(
 
     resize,
 
-    setDragEnabled(on) {
-      dragEnabled = on;
-      if (!on) controls.cancelDrag();
-    },
+    setDragEnabled: pointer.setDragEnabled,
 
     frameBox(min, max) {
       if (disposed) return;
@@ -1299,18 +721,18 @@ export function createRenderer(
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       resizeObserver?.disconnect();
-      window.removeEventListener('keydown', onDragKey, true);
+      pointer.dispose();
       controls.dispose();
       canvas.removeEventListener('pointerdown', stopAutoFit);
       canvas.removeEventListener('wheel', stopAutoFit);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
       clearContent();
-      disposeSelection();
-      disposeGroup(marks);
-      disposeFloor();
+      highlights.dispose();
+      ground.dispose();
       for (const g of sharedGeometries) g.dispose();
       for (const m of ownedMaterials) m.dispose();
+      pipes.dispose();
       disposeObjectTree(gizmo);
       simpleProvider.dispose();
       detailedProvider?.dispose();

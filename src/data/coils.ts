@@ -2,7 +2,7 @@ import table from './coils.generated.json' with { type: 'json' };
 
 /**
  * The heating coils GT registers (`HeatingCoilLevel`, the blocks that `implements IHeatingCoil`; read by
- * tools/gt-source/coils.mjs from GT5-Unofficial 5.09.54.205). A multiblock whose structure uses `ofCoil`
+ * tools/gt-source/coils.mjs from GT5-Unofficial 5.09.54.277). A multiblock whose structure uses `ofCoil`
  * (`MultiblockDef.coils`) forms with any of them as long as all its coils are the same.
  */
 export interface CoilInfo {

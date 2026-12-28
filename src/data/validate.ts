@@ -1,29 +1,14 @@
 import type { Dir, HorizontalDir } from '../model/core/types';
-import type { HatchKind, MultiblockDef } from '../model/multiblock/types';
+import { isHatchKind, type HatchKind, type MultiblockDef } from '../model/multiblock/types';
 import { BLOCKS } from './blocks';
 import { isCoilBlock } from './coils';
 
-export const HATCH_KINDS: readonly HatchKind[] = [
-  'itemIn',
-  'itemOut',
-  'fluidIn',
-  'fluidOut',
-  'energy',
-  'dynamo',
-  'maintenance',
-  'muffler',
-  'steamIn',
-  'dataAccess',
-];
+export { HATCH_KINDS } from '../model/multiblock/types';
 
 const HORIZONTAL: readonly HorizontalDir[] = ['north', 'south', 'east', 'west'];
 const DIRS: readonly Dir[] = [...HORIZONTAL, 'up', 'down'];
 const RESERVED = new Set(['~', '-', ' ']);
 const ID_RE = /^[a-z0-9-]+$/;
-
-function isHatchKind(k: unknown): k is HatchKind {
-  return typeof k === 'string' && (HATCH_KINDS as readonly string[]).includes(k);
-}
 
 function isInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n);

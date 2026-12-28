@@ -122,6 +122,11 @@ export function facesOf(def, leaves) {
       ? new Set(leaves.filter((l) => l.dot === Number(zone[1])).map((l) => l.char))
       : null;
     let pool = carrying ? leaves.filter((l) => carrying.has(l.char)) : leaves;
+    // Large boilers reuse dot 1 for two elements. The firebox occupies the bottom layer.
+    if (/^large-(bronze|steel|titanium|tungstensteel)-boiler$/.test(def.id)) {
+      const element = def.layers[0].some((row) => row.includes(ch)) ? 'F' : 'C';
+      pool = pool.filter((l) => l.char === element);
+    }
     const fits = [...new Set(pool.map((l) => l.char))].filter((c) => {
       const has = new Set(leaves.filter((l) => l.char === c).flatMap((l) => l.kinds));
       return (entry.hatches ?? []).every((k) => has.has(k));

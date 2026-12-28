@@ -2,7 +2,7 @@
   "id": "bose-einstein-condensate-teleportation-node",
   "name": "Bose-Einstein Condensate Teleportation Node",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/tectech/thing/metaTileEntity/multi/bec/MTEBECIONode.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/tectech/thing/metaTileEntity/multi/bec/MTEBECIONode.java",
   "size": [7, 23, 13],
   "layers": [
     [
@@ -369,9 +369,9 @@
   "zones": {
     "dot1": {
       "kinds": ["itemIn", "itemOut"],
-      "text": "0+ Nanite Detector Hatch: Any electromagnetically-isolated casing\n0+ Teleportation Node Controller Hatch: Any electromagnetically-isolated casing\n1+ Input Bus: Any electromagnetically-isolated casing\n1+ Output Bus: Any electromagnetically-isolated casing"
+      "text": "0+ Nanite Tier Detector Hatch: Any electromagnetically-isolated casing\n0+ Teleportation Node Controller Hatch: Any electromagnetically-isolated casing\n1+ Input Bus: Any electromagnetically-isolated casing\n1+ Output Bus: Any electromagnetically-isolated casing"
     }
   },
   "wallshare": true,
-  "notes": "Built by the game itself: MTEBECIONode (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "Built by the game itself: MTEBECIONode (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

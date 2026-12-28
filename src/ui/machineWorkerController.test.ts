@@ -155,8 +155,11 @@ describe('machine worker controller', () => {
   it('restarts the worker with the newest request when the running job is old', () => {
     const { c, workers, clock } = setup();
     c.submit(req(1));
+    const staleError = workers[0].onerror!;
     clock.t = SUPERSEDE_AFTER_MS + 1;
     c.submit(req(2));
+    staleError({ message: 'late error' } as ErrorEvent);
+    expect(workers[1].terminated).toBe(false);
     expect(workers[0].terminated).toBe(true);
     expect(workers).toHaveLength(2);
     expect(counts(workers[1])).toEqual([2]);

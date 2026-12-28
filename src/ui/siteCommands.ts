@@ -1,47 +1,21 @@
 import { get, type Readable, type Writable } from 'svelte/store';
-import { getSiteDef } from '../data/generic';
 import { t } from '../i18n/en';
-import type { SiteBuild } from '../model/site/buildTypes';
 import type { RoutingDepth, SiteRouting, SiteState } from '../model/site/types';
 import { effectiveRouting } from '../share/siteCodec';
 import { appMode, arrangeOutcome, site, siteGroup } from '../state/site';
 import { connectBelow, plan } from '../state/store';
 import { clearSlot, notify, warnOnce, type NoticeAction } from './notices';
-import { withGroupAdded, withGrownToFit, withPlanAdded } from './siteActions';
+import { withGroupAdded, withPlanAdded } from './siteActions';
 import { growAfterBuild } from './siteEditing';
 import { undoAction } from './siteHistory';
 import type { Arranged } from './siteArrange';
 import { arrangeInSize, peekSiteBuild, siteBuild, type SiteResult } from './sitePipeline';
 import { JobCancelled } from './siteWorkerController';
 
-/** East edge of each group, estimated from its machine's size when the template was never built. */
-function estimatedEast(s: SiteState): number[] {
-  return s.groups.flatMap((g) => {
-    const def = getSiteDef(g.multiblockId);
-    if (!def) return [];
-    const across = g.rotation % 2 === 0 ? def.size[0] : def.size[2];
-    return [g.origin[0] + across * Math.max(1, Math.min(g.count, g.limits.x ?? g.count))];
-  });
-}
+import { freeOrigin, grownForNew } from './siteOrigin';
+import { waitForSiteBuild } from './waitForSiteBuild';
 
-/**
- * Where a new group goes: east of every built group (of every group's estimated extent while the template was
- * never built), or at the start of the site.
- */
-export function freeOrigin(s: SiteState, build: SiteBuild | null): [number, number] {
-  const edge = 1 + Math.max(1, s.corridor);
-  const xs = build ? build.groups.filter((g) => g.def).map((g) => g.max[0]) : estimatedEast(s);
-  return [xs.length ? Math.max(...xs) + Math.max(1, s.corridor) : edge, edge];
-}
-
-/** `s` grown to hold its last group, estimated as one unit of its machine (the build refines it). */
-function grownForNew(s: SiteState): SiteState {
-  const g = s.groups[s.groups.length - 1];
-  const def = g && getSiteDef(g.multiblockId);
-  if (!def) return s;
-  const max: [number, number] = [g.origin[0] + def.size[0], g.origin[1] + def.size[2]];
-  return withGrownToFit(s, g.origin, max, Math.max(1, s.corridor));
-}
+export { freeOrigin } from './siteOrigin';
 
 export function addGroup(multiblockId: string): void {
   const s = get(site);
@@ -184,11 +158,6 @@ function optimizedNotice(o: NonNullable<Arranged['optimized']>): string {
   return o.truncated ? `${text} ${t.site.optimizeTruncated}` : text;
 }
 
-/** Whether `result` is the build of `s` itself: built and routed (not the groups alone). */
-function isBuildOf(result: SiteResult, s: SiteState): boolean {
-  return !!result.build && !result.pending && !result.error && result.of === s;
-}
-
 /**
  * Resolves true once `imported` is on screen, built and routed; false when the template was edited or
  * replaced meanwhile, its build failed, or `timeoutMs` passed.
@@ -199,28 +168,7 @@ export function whenBuilt(
   builds: Readable<SiteResult> = siteBuild,
   timeoutMs = 120000,
 ): Promise<boolean> {
-  return new Promise((resolve) => {
-    const stops: (() => void)[] = [];
-    let done = false;
-    const finish = (ok: boolean) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      // The subscriptions may still be starting up: stop them after this turn.
-      queueMicrotask(() => stops.forEach((stop) => stop()));
-      resolve(ok);
-    };
-    const timer = setTimeout(() => finish(false), timeoutMs);
-    stops.push(
-      sites.subscribe((s) => {
-        if (s !== imported) finish(false);
-      }),
-      builds.subscribe((r) => {
-        if (isBuildOf(r, imported)) finish(true);
-        else if (r.error) finish(false);
-      }),
-    );
-  });
+  return waitForSiteBuild(sites, builds, (s) => s === imported, timeoutMs, { routed: true }).then(Boolean);
 }
 
 /**

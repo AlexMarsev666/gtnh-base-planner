@@ -52,22 +52,22 @@ these are already in our catalog. Single-block machines (`"Assembler"`, `"Macera
 
 ## 2. Mapping their model onto ours
 
-| GTNH Planner                                  | Wall-share planner                                                                                        |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| recipe node                                   | **Group**: `ceil(machineCount)` units of one multiblock, packed with today's packer                       |
-| `recipe.machineType` / handler label          | `multiblockId`, through a new table `src/data/gtnhplanner-machines.ts` (name and aliases → id)            |
-| `node.energyHatches`, `overclockTier`         | energy hatch count per unit; tier shown in the label                                                      |
-| item/fluid `edge`                             | **Link**: output hatch of group A → input hatch of group B, one net per link resource                     |
-| `power` edge / `recipe.power` (generators)    | cable link: dynamo → energy (the Cables toggle already routes these)                                      |
-| `aspect` edge                                 | dropped, with a notice (Thaumcraft)                                                                       |
-| recipe input that no edge feeds               | **site input port** on the site boundary                                                                  |
-| output nothing consumes, or a `product` drain | **site output port**                                                                                      |
-| `trash` drain                                 | output port with a "void" marker                                                                          |
-| `dominantColor`, `displayName`                | colour and name of the resource (pipe colour, legend)                                                     |
-| `pocketId`                                    | hint to keep groups together when arranging (optional)                                                    |
-| single-block machine                          | new generic `singleblock` def: 1×1×1, I/O on its own faces                                                |
-| multiblock we have not transcribed            | placeholder box (size from a small table, else 3×3×3), marked "not transcribed", listed for the extractor |
-| passive source (crops, bees, veins)           | site input port                                                                                           |
+| GTNH Planner                                  | Wall-share planner                                                                                                                                                   |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| recipe node                                   | **Group**: `ceil(machineCount)` units of one multiblock, packed with today's packer                                                                                  |
+| `recipe.machineType` / handler label          | `multiblockId`, through a new table `src/data/gtnhplanner-machines.ts` (name and aliases → id)                                                                       |
+| `node.energyHatches`, `overclockTier`         | energy hatch count per unit; the overclock tier becomes the group's tier (label as written; valid voltage tiers also set hatches, buses and single-block hull looks) |
+| item/fluid `edge`                             | **Link**: output hatch of group A → input hatch of group B, one net per link resource                                                                                |
+| `power` edge / `recipe.power` (generators)    | cable link: dynamo → energy (the Cables toggle already routes these)                                                                                                 |
+| `aspect` edge                                 | dropped, with a notice (Thaumcraft)                                                                                                                                  |
+| recipe input that no edge feeds               | **site input port** on the site boundary                                                                                                                             |
+| output nothing consumes, or a `product` drain | **site output port**                                                                                                                                                 |
+| `trash` drain                                 | output port with a "void" marker                                                                                                                                     |
+| `dominantColor`, `displayName`                | colour and name of the resource (pipe colour, legend)                                                                                                                |
+| `pocketId`                                    | hint to keep groups together when arranging (optional)                                                                                                               |
+| single-block machine                          | new generic `singleblock` def: 1×1×1, I/O on its own faces                                                                                                           |
+| multiblock we have not transcribed            | placeholder box (size from a small table, else 3×3×3), marked "not transcribed", listed for the extractor                                                            |
+| passive source (crops, bees, veins)           | site input port                                                                                                                                                      |
 
 The import dialog shows this mapping before anything is built. The user sees one row per node with the
 proposed multiblock (a dropdown to override it, or "single block" / "skip"), the unit count and its resources.

@@ -2,7 +2,7 @@
   "id": "extreme-entity-crusher",
   "name": "Extreme Entity Crusher",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/kubatech/tileentity/gregtech/multiblock/MTEExtremeEntityCrusher.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/kubatech/tileentity/gregtech/multiblock/MTEExtremeEntityCrusher.java",
   "size": [5, 7, 5],
   "layers": [
     ["CC~CC", "CCCCC", "CCCCC", "CCCCC", "CCCCC"],
@@ -38,5 +38,5 @@
   "glassTierLimits": { "chars": ["g"], "kinds": ["energy"] },
   "defaultHatches": ["itemIn", "itemOut", "energy", "maintenance"],
   "wallshare": true,
-  "notes": "Generated from MTEExtremeEntityCrusher (GT5-Unofficial 5.09.54.205) by tools/gt-source: the structure is copied cell by cell; hatch counts follow the controller's tooltip and structure check. Mirrored in X to match the game: StructureLib's first axis points west for a controller facing north."
+  "notes": "Generated from MTEExtremeEntityCrusher (GT5-Unofficial 5.09.54.277) by tools/gt-source: the structure is copied cell by cell; hatch counts follow the controller's tooltip and structure check. Mirrored in X to match the game: StructureLib's first axis points west for a controller facing north."
 }

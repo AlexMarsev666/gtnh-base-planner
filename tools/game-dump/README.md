@@ -7,7 +7,7 @@ the game builds it, including machines whose shape is computed at run time (Larg
 Purification Plant, Nanochip Assembly Complex, Forge of the Gods and its modules, Extreme Industrial Greenhouse,
 YOTTank, the Space Elevator modules, ...).
 
-The catalog follows GT5-Unofficial **5.09.54.205** (GT:NH 2.9.0-RC-2).
+The catalog follows GT5-Unofficial **5.09.54.277** (GT:NH 2.9.3).
 
 ## 1. Dump the structures
 
@@ -35,8 +35,8 @@ printf 'server-port=25599\nonline-mode=false\n' > run/server.properties
 cp "$GRADLE_USER_HOME"/caches/minecraft/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/unpacked/conf/packaged.srg \
    "$GRADLE_USER_HOME"/caches/minecraft/de/oceanlabs/mcp/mcp_stable/12/{fields,methods}.csv run/conf/
 
-./gradlew runServer -PdatasetOut=<out>/structures -PpackVersion=2.9.0-RC-2 \
-  "-PmodVersions=GT5-Unofficial=5.09.54.205,StructureLib=1.4.45"
+./gradlew runServer -PdatasetOut=<out>/structures -PpackVersion=2.9.3 \
+  "-PmodVersions=GT5-Unofficial=5.09.54.277,StructureLib=1.4.47,GTNHLib=0.11.58"
 ```
 
 A run takes about ten minutes and dumps 296 controllers. Two fail on client-only classes (the Space Elevator
@@ -48,7 +48,10 @@ ceiling with casing on every side, and the planner needs a controller that looks
 
 ### What `extractor.patch` changes
 
-- GT5-Unofficial `5.09.54.205` and StructureLib `1.4.45` instead of the pinned `5.09.54.20` and `1.4.42`.
+- GT5-Unofficial `5.09.54.277` and StructureLib `1.4.47` instead of the pinned `5.09.54.20` and `1.4.42`.
+- Pin GTNHLib 0.11.58. The GT5U dependency metadata resolves 0.11.57, which fails the startup check.
+- Set the height or length channel on both hologram and block passes for the two distillation towers,
+  the three assembly lines and the Neutron Activator. These controllers now ignore the trigger count for size.
 - `GTNHExtLib` is left out: Windows Defender quarantines that jar on download. In the pack GTNHLib fetches the
   three libraries it bundles (fastutil, JOML, Brigadier) at run time; the build names them directly.
 - The jvmdowngrader stubs GT5-Unofficial 133 and later are built against (`2.0.1`, not GTNHLib's `1.3.5`) go on the run
@@ -61,7 +64,7 @@ ceiling with casing on every side, and the planner needs a controller that looks
 
 ```sh
 node tools/game-dump/build.mjs --structures <out>/structures/multiblocks --gt5u ../gt5u \
-  --jars <GRADLE_USER_HOME>/caches/modules-2/files-2.1/com.github.GTNewHorizons/GT5-Unofficial/5.09.54.205/*/GT5-Unofficial-5.09.54.205-dev.jar
+  --jars <GRADLE_USER_HOME>/caches/modules-2/files-2.1/com.github.GTNewHorizons/GT5-Unofficial/5.09.54.277/*/GT5-Unofficial-5.09.54.277-dev.jar
 node tools/game-dump/build.mjs ... --write
 npm run atlas
 npm run check && npm test

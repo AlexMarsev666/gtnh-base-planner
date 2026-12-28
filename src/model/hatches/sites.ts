@@ -7,7 +7,6 @@ import {
   packCell,
   rotateDir,
   rotatedSize,
-  rotateLocal,
   step,
 } from '../geometry';
 import type { Dir, Vec3 } from '../core/types';
@@ -16,71 +15,10 @@ import { CLEAR_AHEAD, FACE_ORDER, FLOOD_LIMIT } from './constants';
 import { comparePos } from './geometry';
 import type { Site } from './types';
 import { zoneOfCell } from './zones';
+import { boxIndex, boxSteps, outsideCells, type Box } from './siteBox';
+import { rotatedOffsets, legendKinds, groundOnlyKinds } from './siteCache';
 
 /** Discovering every cell a hatch may take, with its open faces, around a set of placed units. */
-
-/** Dense box of cells (the build's bounding box grown by one block), indexed x fastest, then z, then y. */
-interface Box {
-  ox: number;
-  oy: number;
-  oz: number;
-  nx: number;
-  ny: number;
-  nz: number;
-}
-
-function boxIndex(b: Box, p: Vec3): number {
-  const x = p[0] - b.ox;
-  const y = p[1] - b.oy;
-  const z = p[2] - b.oz;
-  if (x < 0 || y < 0 || z < 0 || x >= b.nx || y >= b.ny || z >= b.nz) return -1;
-  return (y * b.nz + z) * b.nx + x;
-}
-
-/** Index step of one block in each `FACE_ORDER` direction. */
-function boxSteps(b: Box): number[] {
-  const { nx, nz } = b;
-  return FACE_ORDER.map((d) => {
-    const [x, y, z] = step([0, 0, 0], d);
-    return (y * nz + z) * nx + x;
-  });
-}
-
-/**
- * Marks the empty cells of the box that are reachable from outside the build (not a sealed pocket, not
- * underground): a flood fill from a padded corner at ground level. Everything below `ground` (the lowest
- * structure layer) is solid ground.
- */
-function outsideCells(b: Box, solid: Uint8Array, ground: number): Uint8Array {
-  const { nx, ny, nz } = b;
-  const volume = nx * ny * nz;
-  const blocked = solid.slice();
-  // The padding layer under the build is ground.
-  for (let y = 0; y < Math.min(ny, ground - b.oy); y++) blocked.fill(1, y * nx * nz, (y + 1) * nx * nz);
-  const outside = new Uint8Array(volume);
-  const queue = new Int32Array(volume);
-  let head = 0;
-  let tail = 0;
-  const start = (Math.max(0, ground - b.oy) * nz + 0) * nx + 0; // padded corner at ground level, never solid
-  outside[start] = 1;
-  queue[tail++] = start;
-  const layer = nx * nz;
-  while (head < tail) {
-    const i = queue[head++];
-    const x = i % nx;
-    const z = ((i - x) / nx) % nz;
-    const y = (i - x - z * nx) / layer;
-    if (x > 0 && !blocked[i - 1] && !outside[i - 1]) ((outside[i - 1] = 1), (queue[tail++] = i - 1));
-    if (x < nx - 1 && !blocked[i + 1] && !outside[i + 1]) ((outside[i + 1] = 1), (queue[tail++] = i + 1));
-    if (z > 0 && !blocked[i - nx] && !outside[i - nx]) ((outside[i - nx] = 1), (queue[tail++] = i - nx));
-    if (z < nz - 1 && !blocked[i + nx] && !outside[i + nx]) ((outside[i + nx] = 1), (queue[tail++] = i + nx));
-    if (y > 0 && !blocked[i - layer] && !outside[i - layer])
-      ((outside[i - layer] = 1), (queue[tail++] = i - layer));
-    if (y < ny - 1 && !blocked[i + layer] && !outside[i + layer])
-      ((outside[i + layer] = 1), (queue[tail++] = i + layer));
-  }
-  return outside;
-}
 
 const NO_REGIONS: ReadonlyMap<number, string> = new Map();
 
@@ -90,69 +28,7 @@ const NO_CHARS: ReadonlyMap<number, string> = new Map();
 
 const NO_BLOCKED: ReadonlyMap<HatchKind, Set<Dir>> = new Map();
 
-/** Per def: the rotated local offset of every structure cell, per rotation. */
-const offsetCache = new WeakMap<MultiblockDef, Vec3[][]>();
-
-function rotatedOffsets(def: MultiblockDef): Vec3[][] {
-  let out = offsetCache.get(def);
-  if (!out) {
-    const cells = localCells(def);
-    out = ([0, 1, 2, 3] as const).map((r) => cells.map((c) => rotateLocal(def, c.local, r)));
-    offsetCache.set(def, out);
-  }
-  return out;
-}
-
-/** Per def: the hatch kinds each legend char allows, as one shared set per char. */
-const kindsCache = new WeakMap<MultiblockDef, Map<string, ReadonlySet<HatchKind>>>();
-
-function legendKinds(
-  def: MultiblockDef,
-  char: string,
-  allowed: readonly HatchKind[],
-): ReadonlySet<HatchKind> {
-  let byChar = kindsCache.get(def);
-  if (!byChar) kindsCache.set(def, (byChar = new Map()));
-  let set = byChar.get(char);
-  if (!set) byChar.set(char, (set = new Set(allowed)));
-  return set;
-}
-
 const NO_KINDS: ReadonlySet<HatchKind> = new Set();
-
-/** Per def: see `groundOnlyKinds`. */
-const groundOnlyCache = new WeakMap<MultiblockDef, ReadonlySet<HatchKind>>();
-
-/**
- * The kinds the def requires (`requiredHatches` min) of which one unit alone has fewer hatch cells with a free
- * side than the minimum: the rest of the cells are walled in by the def itself but for the ground (an Advanced
- * Assembly Line's input buses, a Synchrotron's output hatches), and GT still takes a hatch there. Only these
- * kinds get fallback sites (`Site.fromBelow`); a def whose cells all have a free side never does, so a
- * crowded layout is loosened instead of facing its hatches into the ground.
- */
-function groundOnlyKinds(def: MultiblockDef): ReadonlySet<HatchKind> {
-  let out = groundOnlyCache.get(def);
-  if (out) return out;
-  const cells = localCells(def);
-  const own = new Set(cells.map((c) => c.local.join()));
-  const lowest = Math.min(...cells.map((c) => c.local[1]));
-  const free = new Map<HatchKind, number>();
-  for (const c of cells) {
-    if (c.role !== 'casing' || !c.hatches?.length) continue;
-    const open = FACE_ORDER.some((dir) => {
-      if (dir === 'down' && c.local[1] === lowest) return false;
-      return !own.has(step(c.local, dir).join());
-    });
-    if (open) for (const k of c.hatches) free.set(k, (free.get(k) ?? 0) + 1);
-  }
-  out = new Set(
-    (Object.keys(def.requiredHatches ?? {}) as HatchKind[]).filter(
-      (k) => def.requiredHatches![k]!.min > (free.get(k) ?? 0),
-    ),
-  );
-  groundOnlyCache.set(def, out);
-  return out;
-}
 
 /**
  * All hatch-able structure cells with at least one open face, sorted by position, and a lookup of the

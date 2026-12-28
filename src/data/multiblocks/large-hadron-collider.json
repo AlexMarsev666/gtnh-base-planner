@@ -2,7 +2,7 @@
   "id": "large-hadron-collider",
   "name": "Large Hadron Collider",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gregtech/common/tileentities/machines/multi/beamcrafting/MTELargeHadronCollider.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gregtech/common/tileentities/machines/multi/beamcrafting/MTELargeHadronCollider.java",
   "size": [80, 13, 70],
   "layers": [
     [
@@ -956,5 +956,5 @@
   "defaultHatches": ["fluidIn", "energy"],
   "zones": { "dot1": { "kinds": ["energy"], "text": "1+ Energy Hatch: Any casing" } },
   "wallshare": true,
-  "notes": "3092 hatch cells also take the kinds their structure element accepts in the source. Built by the game itself: MTELargeHadronCollider (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "3092 hatch cells also take the kinds their structure element accepts in the source. Built by the game itself: MTELargeHadronCollider (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

@@ -16,6 +16,7 @@ const ALL_KINDS: HatchKind[] = [
   'muffler',
   'steamIn',
   'dataAccess',
+  'dataOrb',
 ];
 
 /** The block id used by most structure cells (used as the picker tile colour). */

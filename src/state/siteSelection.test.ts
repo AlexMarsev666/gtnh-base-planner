@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { emptySite } from '../share/siteCodec';
-import { appMode, isolate, site, siteGroup, siteLink, siteLinkDraft, sitePort } from './site';
+import { appMode, isolate, site, siteGroup, siteLink, siteLinkDraft, siteNet, sitePort } from './site';
 
 describe('link selection', () => {
   beforeEach(() => {
@@ -9,6 +9,7 @@ describe('link selection', () => {
     siteGroup.set(null);
     sitePort.set(null);
     siteLinkDraft.set(false);
+    siteNet.set(null);
     isolate.set(null);
     site.set({
       ...emptySite(),
@@ -67,6 +68,25 @@ describe('link selection', () => {
     siteLinkDraft.set(true);
     expect(get(siteLink)).toBeNull();
     siteGroup.set('g1');
+    expect(get(siteLinkDraft)).toBe(false);
+  });
+
+  it('keeps a net selected alone', () => {
+    siteLink.set('l1');
+    siteNet.set(3);
+    expect(get(siteLink)).toBeNull();
+    expect(get(siteNet)).toBe(3);
+    sitePort.set('in1');
+    expect(get(siteNet)).toBeNull();
+    siteNet.set(4);
+    expect(get(sitePort)).toBeNull();
+    siteGroup.set('g1');
+    expect(get(siteNet)).toBeNull();
+    siteNet.set(5);
+    expect(get(siteGroup)).toBeNull();
+    siteLinkDraft.set(true);
+    expect(get(siteNet)).toBeNull();
+    siteNet.set(6);
     expect(get(siteLinkDraft)).toBe(false);
   });
 });

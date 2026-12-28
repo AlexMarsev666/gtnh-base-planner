@@ -3,9 +3,9 @@
     "zones": {
       "dot1": {
         "kinds": ["itemOut", "fluidIn", "maintenance"],
-        "text": "1 Maintenance Hatch: Any layer 1 side casing\n1-4 Input Hatch: Any layer 1 side casing\n1 Output Bus: Any layer 1 casing on last slice"
+        "text": "1 Maintenance Hatch\n1-4 Input Hatch\n1 Output Bus"
       },
-      "dot4": { "kinds": ["energy"], "text": "1+ Energy Hatch: Any layer 4 casing" }
+      "dot4": { "kinds": ["energy"], "text": "1+ Energy Hatch" }
     },
     "cells": {
       "0,0,0": "dot1",
@@ -660,15 +660,15 @@
     "zones": {
       "dot1": {
         "kinds": ["fluidIn", "fluidOut", "maintenance"],
-        "text": "1 Maintenance Hatch: Any machine casing\n2+ Input Hatch: Bottom center casing (hot fluid), any machine casing (distilled water)\n2+ Output Hatch: Top center casing (cool fluid), any machine casing (steam)"
+        "text": "1 Maintenance Hatch: Any casing\n2+ Input Hatch: Bottom center casing (hot fluid), any casing (distilled water)\n2+ Output Hatch: Top center casing (cooled fluid), any casing (steam)"
       },
       "dot2": {
         "kinds": ["fluidIn"],
-        "text": "2+ Input Hatch: Bottom center casing (hot fluid), any machine casing (distilled water)"
+        "text": "2+ Input Hatch: Bottom center casing (hot fluid), any casing (distilled water)"
       },
       "dot3": {
         "kinds": ["fluidOut"],
-        "text": "2+ Output Hatch: Top center casing (cool fluid), any machine casing (steam)"
+        "text": "2+ Output Hatch: Top center casing (cooled fluid), any casing (steam)"
       }
     },
     "cells": {

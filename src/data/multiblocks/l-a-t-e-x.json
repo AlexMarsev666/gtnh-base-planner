@@ -2,7 +2,7 @@
   "id": "l-a-t-e-x",
   "name": "L.A.T.E.X.",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gregtech/common/tileentities/machines/multi/MTELatex.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gregtech/common/tileentities/machines/multi/MTELatex.java",
   "size": [5, 8, 5],
   "layers": [
     [" A~A ", "AAAAA", "AAAAA", "AAAAA", " AAA "],
@@ -49,5 +49,5 @@
     }
   },
   "wallshare": true,
-  "notes": "Built by the game itself: MTELatex (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "Built by the game itself: MTELatex (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

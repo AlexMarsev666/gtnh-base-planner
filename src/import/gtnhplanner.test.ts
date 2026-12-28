@@ -120,6 +120,23 @@ describe('machine mapping', () => {
       expect(g.machine).toBeUndefined();
   });
 
+  it('gives imported groups the overclock tier of their node, so single blocks show their tier and hatches match', () => {
+    const { site } = buildSiteFromGtnh(parseGtnhProject(text));
+    const tier = (id: string) => site.groups.find((g) => g.multiblockId === id)?.tier;
+    expect(tier('large-chemical-reactor')).toBe('HV');
+    expect(tier('electric-blast-furnace')).toBe('HV');
+    expect(tier('vacuum-freezer')).toBe('MV');
+    expect(tier('single-block')).toBe('MV'); // the electrolyzer
+    expect(tier('large-gas-turbine')).toBe('EV');
+    // Tags that are no voltage tier are ignored, and the label keeps the raw text.
+    const data = JSON.parse(text);
+    data.nodes.find((n: { id: string }) => n.id === 'n4').overclockTier = 'NONE';
+    const none = buildSiteFromGtnh(parseGtnhProject(JSON.stringify(data))).site;
+    const electrolyzer = none.groups.find((g) => g.multiblockId === 'single-block')!;
+    expect(electrolyzer.tier).toBeUndefined();
+    expect(electrolyzer.source?.tier).toBe('NONE');
+  });
+
   it('shows machines missing from the catalog as placeholders', () => {
     const data = JSON.parse(text);
     data.recipes.find((r: { id: string }) => r.id === 'gt:centrifuge:co').machineType = 'Mega Blast Furnace';

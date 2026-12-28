@@ -2,7 +2,7 @@
   "id": "research-completer",
   "name": "Research Completer",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gregtech/common/tileentities/machines/multi/MTEResearchCompleter.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gregtech/common/tileentities/machines/multi/MTEResearchCompleter.java",
   "size": [3, 3, 3],
   "layers": [
     ["ccc", "c c", "ccc"],
@@ -30,5 +30,5 @@
   "minCasings": [{ "chars": ["c"], "min": 9 }],
   "defaultHatches": ["itemIn", "itemOut", "energy", "maintenance"],
   "wallshare": true,
-  "notes": "Generated from MTEResearchCompleter (GT5-Unofficial 5.09.54.205) by tools/gt-source: the structure is copied cell by cell; hatch counts follow the controller's tooltip and structure check. Mirrored in X to match the game: StructureLib's first axis points west for a controller facing north."
+  "notes": "Generated from MTEResearchCompleter (GT5-Unofficial 5.09.54.277) by tools/gt-source: the structure is copied cell by cell; hatch counts follow the controller's tooltip and structure check. Mirrored in X to match the game: StructureLib's first axis points west for a controller facing north."
 }

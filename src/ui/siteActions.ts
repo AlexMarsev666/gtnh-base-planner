@@ -3,12 +3,9 @@ import { isFloorBlock } from '../data/floor';
 import { getSiteDef, isSingleBlock } from '../data/generic';
 import { getSingleMachine } from '../data/single-machines';
 import { hatchKindsOf } from './catalogView';
-import { fallbackColor } from '../import/gtnhplanner';
 import { IO_KINDS } from '../model/site/group';
 import type {
-  Endpoint,
   HatchAssign,
-  ResourceKind,
   SiteGroup,
   SiteRouting,
   SiteState,
@@ -23,25 +20,20 @@ import type { HatchTiers, PlanState, WallshareMode } from '../model/plan/types';
 import {
   MAX_CORRIDOR,
   MAX_GROUPS,
-  MAX_LINKS,
-  MAX_PORTS,
   SITE_MAX_ELEVATION,
   SITE_MAX_SIZE,
   SITE_MIN_SIZE,
   emptySite,
 } from '../share/siteCodec';
-import { isolate, site, siteGroup, siteLink, siteLinkDraft, siteNet } from '../state/site';
+import { isolate, site, siteGroup, siteLink, siteLinkDraft, siteNet, sitePort } from '../state/site';
 import { clampCount } from './fields';
 import { forgetPipes } from './sitePipeline';
+import { clampInt, nextId, disconnect } from './siteGraph';
+
+export { pruned } from './siteGraph';
+export * from './siteLinkActions';
 
 /* Pure site transforms (tested) + thin store wrappers used by the site components. */
-
-function nextId(prefix: string, taken: Iterable<string>): string {
-  const used = new Set(taken);
-  for (let i = 1; ; i++) if (!used.has(`${prefix}${i}`)) return `${prefix}${i}`;
-}
-
-const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
 
 /**
  * The group's own limit axis behind a site-axis field. Limits pack the group before it is turned, so on a
@@ -50,17 +42,6 @@ const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo
 export function groupLimitAxis(axis: keyof PlanLimits, rotation: Rotation): keyof PlanLimits {
   if (axis === 'y' || rotation % 2 === 0) return axis;
   return axis === 'x' ? 'z' : 'x';
-}
-
-/** Drops ports no link uses and resources nothing uses. */
-export function pruned(s: SiteState): SiteState {
-  const portIds = new Set(
-    s.links.flatMap((l) => [l.from, l.to]).flatMap((e) => ('port' in e ? [e.port] : [])),
-  );
-  const ports = s.ports.filter((p) => portIds.has(p.id));
-  const used = new Set([...s.links.map((l) => l.resource), ...ports.map((p) => p.resource)]);
-  const resources = Object.fromEntries(Object.entries(s.resources).filter(([k]) => used.has(k)));
-  return { ...s, ports, resources };
 }
 
 /** A new group of `multiblockId` at `origin` (default: east of every group). */
@@ -101,12 +82,10 @@ export function withPlanAdded(s: SiteState, p: PlanState, origin?: [number, numb
 
 export function withGroupRemoved(s: SiteState, id: string): SiteState {
   if (!s.groups.some((g) => g.id === id)) return s;
-  const touches = (e: Endpoint) => 'group' in e && e.group === id;
-  return pruned({
-    ...s,
-    groups: s.groups.filter((g) => g.id !== id),
-    links: s.links.filter((l) => !touches(l.from) && !touches(l.to)),
-  });
+  return disconnect(
+    { ...s, groups: s.groups.filter((g) => g.id !== id) },
+    (e) => 'group' in e && e.group === id,
+  );
 }
 
 export interface GroupPatch {
@@ -295,118 +274,6 @@ export function withGroupDuplicated(s: SiteState, id: string, origin: [number, n
   return { ...added, groups: [...added.groups.slice(0, -1), copy] };
 }
 
-/** One end of a new link: a group, or a boundary port (created on demand, one per direction and resource). */
-export type LinkEnd = { group: string } | { port: true };
-
-export type ResourceChoice = { key: string } | { name: string; kind: ResourceKind };
-
-function slug(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 60) || 'resource'
-  );
-}
-
-/**
- * Pin port `id` to the cell `to` ([x, z], kept inside the site), or back to automatic placement when `to`
- * is null. Ports stand on the ground, so there is no height to set.
- */
-export function withPortPlaced(s: SiteState, id: string, to: [number, number] | null): SiteState {
-  const [w, d] = s.size;
-  let changed = false;
-  const ports = s.ports.map((p) => {
-    if (p.id !== id) return p;
-    const next = { ...p };
-    if (to === null) delete next.pos;
-    else next.pos = [clampInt(to[0], 0, w - 1), clampInt(to[1], 0, d - 1)];
-    changed = JSON.stringify(next) !== JSON.stringify(p);
-    return next;
-  });
-  return changed ? { ...s, ports } : s;
-}
-
-export function withLinkAdded(
-  s: SiteState,
-  from: LinkEnd,
-  to: LinkEnd,
-  res: ResourceChoice,
-  rate?: number,
-): SiteState {
-  if (s.links.length >= MAX_LINKS) return s;
-  if ('port' in from && 'port' in to) return s;
-  let resources = s.resources;
-  let key: string;
-  if ('key' in res) {
-    if (!s.resources[res.key]) return s;
-    key = res.key;
-  } else {
-    const name = res.name.trim().slice(0, 120);
-    if (!name) return s;
-    const existing = Object.entries(s.resources).find(
-      ([, r]) => r.kind === res.kind && r.name.toLowerCase() === name.toLowerCase(),
-    );
-    if (existing) key = existing[0];
-    else {
-      const base = res.kind === 'power' ? 'power:eu' : `${res.kind}:${slug(name)}`;
-      key = base;
-      for (let i = 2; resources[key]; i++) key = `${base}-${i}`;
-      resources = {
-        ...resources,
-        [key]: { kind: res.kind, name, color: res.kind === 'power' ? '#e8c547' : fallbackColor(key) },
-      };
-    }
-  }
-  let ports = s.ports;
-  const endpoint = (end: LinkEnd, dir: 'in' | 'out'): Endpoint | null => {
-    if ('group' in end) return s.groups.some((g) => g.id === end.group) ? { group: end.group } : null;
-    const found = ports.find((p) => p.dir === dir && p.resource === key && !p.void);
-    if (found) return { port: found.id };
-    if (ports.length >= MAX_PORTS) return null;
-    const id = nextId(
-      dir,
-      ports.map((p) => p.id),
-    );
-    ports = [...ports, { id, dir, resource: key }];
-    return { port: id };
-  };
-  const a = endpoint(from, 'in');
-  const b = endpoint(to, 'out');
-  if (!a || !b) return s;
-  if ('group' in a && 'group' in b && a.group === b.group) return s;
-  const dup = s.links.some(
-    (l) =>
-      JSON.stringify(l.from) === JSON.stringify(a) &&
-      JSON.stringify(l.to) === JSON.stringify(b) &&
-      l.resource === key,
-  );
-  if (dup) return s;
-  const link = {
-    id: nextId(
-      'l',
-      s.links.map((l) => l.id),
-    ),
-    from: a,
-    to: b,
-    resource: key,
-    ...(rate !== undefined && rate > 0 ? { rate } : {}),
-  };
-  return { ...s, resources, ports, links: [...s.links, link] };
-}
-
-export function withLinkRemoved(s: SiteState, id: string): SiteState {
-  if (!s.links.some((l) => l.id === id)) return s;
-  return pruned({ ...s, links: s.links.filter((l) => l.id !== id) });
-}
-
-export function withResourceColor(s: SiteState, key: string, color: string): SiteState {
-  const r = s.resources[key];
-  if (!r || !/^#[0-9a-f]{6}$/i.test(color)) return s;
-  return { ...s, resources: { ...s.resources, [key]: { ...r, color: color.toLowerCase() } } };
-}
-
 export function withSiteSize(s: SiteState, w: number, d: number): SiteState {
   const size: [number, number] = [
     clampInt(w, SITE_MIN_SIZE, SITE_MAX_SIZE),
@@ -498,6 +365,7 @@ export function withName(s: SiteState, name: string): SiteState {
 
 const clearSelection = () => {
   siteGroup.set(null);
+  sitePort.set(null);
   siteLink.set(null);
   siteLinkDraft.set(false);
   siteNet.set(null);

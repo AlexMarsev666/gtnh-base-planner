@@ -96,6 +96,26 @@ test('mobile layout', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the blocks drawer stays alone when switching between views', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('settings-toggle').click();
+  await page.getByTestId('mode-site').click();
+  await page.getByTestId('blocks-toggle').click();
+  await page.getByTestId('mode-machine').click();
+  await expect(page.getByTestId('blocks-panel')).toBeVisible();
+  await expect(page.getByTestId('settings')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('blocks-panel')).toHaveCount(0);
+
+  await page.getByTestId('mode-site').click();
+  await page.getByTestId('site-panel-toggle').click();
+  await page.getByTestId('mode-machine').click();
+  await page.getByTestId('blocks-toggle').click();
+  await page.getByTestId('mode-site').click();
+  await expect(page.getByTestId('blocks-panel')).toBeVisible();
+  await expect(page.getByTestId('site-panel')).toHaveCount(0);
+});
+
 test('required blocks checklist', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');

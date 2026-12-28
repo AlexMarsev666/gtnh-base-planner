@@ -264,6 +264,7 @@ function indexNames(srcs) {
 
 /** `HatchElement` names the structure checks use → planner hatch kinds. */
 const ELEMENT_KIND = {
+  ElementalDataOrbHatch: 'dataOrb',
   InputBus: 'itemIn',
   OutputBus: 'itemOut',
   InputHatch: 'fluidIn',
@@ -459,7 +460,7 @@ const isInt = (a, c) => /^\d+$/.test(a) || c.ints.has(a);
 const intOf = (a, c) => (/^\d+$/.test(a) ? Number(a) : (c.ints.get(a) ?? null));
 
 /** `en_US.lang` of every mod under `assets`: key → text. */
-function readLang(assets) {
+export function readLang(assets) {
   const out = new Map();
   if (!existsSync(assets)) return out;
   for (const mod of readdirSync(assets)) {
@@ -513,6 +514,10 @@ function strOf(a, c, depth = 0) {
       out.push(lit);
       continue;
     }
+    if (/^GregtechItemList\.Bus_Milling_Balls\.get\(1\)\s*\.getDisplayName\(\)$/.test(part)) {
+      out.push(c.lang.get('gt.blockmachines.hatch.milling.name') ?? 'Ball Housing');
+      continue;
+    }
     const tr = /^(?:[\w.]*\.)?translateToLocal\s*\(([\s\S]*)\)$/.exec(part);
     if (tr) {
       const key = strOf(tr[1].trim(), c, depth + 1);
@@ -559,7 +564,7 @@ function readCall(method, spec, args, ctx) {
   const label = spec.named ? strOf(name, ctx) : spec.label;
   return {
     method,
-    kinds: spec.kinds,
+    kinds: label === 'Data Orb Repository' ? ['dataOrb'] : spec.kinds,
     ...(spec.any ? { any: true } : {}),
     label,
     count: countText,

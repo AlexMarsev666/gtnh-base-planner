@@ -2,7 +2,7 @@
   "id": "optically-optimized-organizer",
   "name": "Optically Optimized Organizer",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gregtech/common/tileentities/machines/multi/nanochip/modules/MTEOpticalOrganizerModule.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gregtech/common/tileentities/machines/multi/nanochip/modules/MTEOpticalOrganizerModule.java",
   "size": [7, 10, 7],
   "layers": [
     [" AAAAA ", "AAAAAAA", "AAAAAAA", "AAAAAAA", "AAAAAAA", "AAAAAAA", " AAAAA "],
@@ -43,5 +43,5 @@
     }
   },
   "wallshare": true,
-  "notes": "Built by the game itself: MTEOpticalOrganizerModule (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "Built by the game itself: MTEOpticalOrganizerModule (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

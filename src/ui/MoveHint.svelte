@@ -34,6 +34,7 @@
           [['Shift', '+', '↑'], t.site.hint.fast],
           [['A'], t.site.hint.autoPort],
           [['F'], t.site.hint.frame],
+          [['Del'], t.site.hint.remove],
           [['Ctrl', '+', 'Z'], t.site.hint.undo],
           [['Esc'], t.site.hint.deselect],
         ]

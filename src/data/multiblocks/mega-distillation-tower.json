@@ -2,7 +2,7 @@
   "id": "mega-distillation-tower",
   "name": "Mega Distillation Tower",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gregtech/common/tileentities/machines/multi/MTEMegaDistillationTower.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gregtech/common/tileentities/machines/multi/MTEMegaDistillationTower.java",
   "size": [15, 30, 9],
   "layers": [
     [
@@ -388,5 +388,5 @@
     "dot4": { "kinds": ["fluidOut"], "text": "3-11 Output Hatch: Two per middle layer, one on top layer" }
   },
   "wallshare": true,
-  "notes": "Built by the game itself: MTEMegaDistillationTower (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "Built by the game itself: MTEMegaDistillationTower (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

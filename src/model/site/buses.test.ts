@@ -5,12 +5,25 @@ import type { Tier } from '../core/types';
 import type { HatchKind } from '../multiblock/types';
 import { createSiteBuilder } from './build';
 import { buildGroup, type Demand, type GroupOptions } from './group';
+import { candidateEnds } from './groupHatches';
 import { packBuses } from './requests';
 import type { SiteGroup, SiteState } from './types';
 
 const ebf = getMultiblock('electric-blast-furnace')!;
 const oil = getMultiblock('oil-cracking-unit')!;
 const none = { x: null, y: null, z: null };
+
+it('gives every resource on a merged bus the same bounds, including object property names', () => {
+  const ends = candidateEnds(
+    ebf,
+    [{ id: 0, origin: [0, 0, 0], rotation: 0 }],
+    [{ kind: 'itemIn', units: 'each', key: 'toString', keys: ['toString', '__proto__', 'item:b'] }],
+    false,
+    (p) => p,
+  );
+  expect(ends['item:b']).toBeDefined();
+  for (const key of ['toString', '__proto__']) expect(ends[key]).toEqual(ends['item:b']);
+});
 
 const names = (kind: string, n: number) => Array.from({ length: n }, (_, i) => `${kind}:r${i}`);
 
@@ -96,6 +109,20 @@ describe('fluid input hatches', () => {
 });
 
 describe('packBuses', () => {
+  it('orders a repeated resource by its first request and keeps zones separate', () => {
+    const requests = [
+      { kind: 'itemIn' as const, units: [1], key: 'a', zone: 'upper' },
+      { kind: 'itemIn' as const, units: [0], key: 'b', zone: 'upper' },
+      { kind: 'itemIn' as const, units: [2], key: 'a', zone: 'upper' },
+      { kind: 'itemIn' as const, units: [1], key: 'a', zone: 'lower' },
+    ];
+    expect(packBuses(requests, [2, 1, 0], () => 2)).toEqual([
+      { kind: 'itemIn', units: [1, 2], key: 'a', zone: 'upper' },
+      requests[1],
+      requests[3],
+    ]);
+  });
+
   it('returns requests that merge nothing as they were', () => {
     const requests = [
       { kind: 'itemIn' as const, units: 'each' as const, key: 'a' },

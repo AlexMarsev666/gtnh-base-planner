@@ -131,6 +131,7 @@ the machine-metal colour in the atlas.
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/OVERLAY_MAINTENANCE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/OVERLAY_MUFFLER.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/OVERLAY_DATA_ACCESS.png`
+- `src/main/resources/assets/miscutils/textures/blocks/iconsets/OVERLAY_DATA_ORB.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/HV_SIDE_CYCLOTRON_SOLENOID.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/HV_TOP_CYCLOTRON_SOLENOID.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_STRIPES_A.png`
@@ -152,7 +153,7 @@ casing blocks (`BlockCasings1/2/3/4/8/10/11/12.java`, `BlockCasingsNH.java`), `M
 ### Files used by the generated catalog entries
 
 The face tiles of the generated catalog entries (`tools/texture-sources/DUMP_*.png`, see
-[`tools/game-dump/`](tools/game-dump/)) are these block sprites of the GT5-Unofficial `5.09.54.205` jar (the
+[`tools/game-dump/`](tools/game-dump/)) are these block sprites of the GT5-Unofficial `5.09.54.277` jar (the
 resources under `src/main/resources/` in the repository), tinted and layered the way the game draws them:
 
 - `src/main/resources/assets/goodgenerator/textures/blocks/supercriticalFluidTurbineCasing.png`
@@ -255,6 +256,7 @@ resources under `src/main/resources/` in the repository), tinted and layered the
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/EXOFOUNDRY_INFINITE_CHASSIS_TOP.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/EXOFOUNDRY_SECONDARY_CASING.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/EXTREME_DENSITY_CASING.png`
+- `src/main/resources/assets/gregtech/textures/blocks/iconsets/EXTRUDER_MACHINE_CASING.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/FORGE_CASING.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/FORMING_CORE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/ForceFieldGlass.png`
@@ -362,6 +364,7 @@ resources under `src/main/resources/` in the repository), tinted and layered the
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_COIL_NAQUADAH_BACKGROUND.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_COIL_SUPERCONDUCTOR.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_BRIDGE.png`
+- `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_BRIDGE_CONVERGENCE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_INJECTOR.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_TRANS_CASING.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_HEATPROOFCASING.png`
@@ -369,7 +372,6 @@ resources under `src/main/resources/` in the repository), tinted and layered the
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_HV_SIDE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_HV_TOP.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_IV_SIDE.png`
-- `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_LV_SIDE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_LuV_SIDE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_MV_SIDE.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_UEV_BOTTOM.png`
@@ -490,6 +492,7 @@ resources under `src/main/resources/` in the repository), tinted and layered the
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/STABILITY_CASING_0.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/STURDY_PRINTER_CASING.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/SUB_STATION_EXTERNAL_CASING.png`
+- `src/main/resources/assets/gregtech/textures/blocks/iconsets/TENSION_RESISTANT_MACHINE_CASING.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/TFFT.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/TM_TESLA_BASE_SIDES.png`
 - `src/main/resources/assets/gregtech/textures/blocks/iconsets/TM_TESLA_BASE_TOP_BOTTOM.png`
@@ -651,7 +654,7 @@ material icon multiplied by the material colour:
 
 The front overlays of the GT single-block machines (`tools/texture-sources/SINGLE_*.png`, see
 [`tools/game-dump/single-machines.mjs`](tools/game-dump/single-machines.mjs)) are these sprites of the
-GT5-Unofficial `5.09.54.205` jar, drawn over the machine hull:
+GT5-Unofficial `5.09.54.277` jar, drawn over the machine hull:
 
 - `src/main/resources/assets/gregtech/textures/blocks/basicmachines/alloy_smelter/OVERLAY_FRONT.png`
 - `src/main/resources/assets/gregtech/textures/blocks/basicmachines/amplifab/OVERLAY_FRONT.png`

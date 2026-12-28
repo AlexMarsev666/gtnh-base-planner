@@ -1,18 +1,17 @@
 import { isSingleBlock } from '../../data/generic';
-import { DefinitionError, defOfUnit, rotateDir, rotatedSize, step, unitCells } from '../geometry';
+import { defOfUnit, rotateDir, rotatedSize, step, unitCells } from '../geometry';
 import { layoutCandidates, packUnits } from '../layout/packer';
 import { resolveLayout, type ResolvedLayout } from '../plan';
 import { placeHatches } from '../hatches/placement';
-import { findSites } from '../hatches/sites';
-import { inZone, resolveZone, withHatchZones } from '../hatches/zones';
 import type { HatchAvoid, HatchRequest, PlaceOptions, PlaceResult, UnplacedHatch } from '../hatches/types';
-import type { Dir, Rotation, Tier, Vec3 } from '../core/types';
+import type { Dir, Tier, Vec3 } from '../core/types';
 import type { HatchKind, MultiblockDef, PlanLimits, Unit } from '../multiblock/types';
 import type { HatchPlacement, PackResult, WallshareMode, WallStats } from '../plan/types';
 import { checkValidity, type UnitValidity } from '../validity';
 import { computeWallStats } from '../walls';
 import { DEFAULT_TIER, followsGroupTier, hatchCapacity, hatchTier, groupHatchKey } from '../tiers';
-import { reachOf, type Reach, type Terminals } from './terminals';
+import type { Terminals } from './terminals';
+import { candidateEnds, problemsOf } from './groupHatches';
 import {
   distributedRequests,
   fullRequests,
@@ -23,10 +22,12 @@ import {
   rebalanced,
   type GroupNote,
   type GroupProblem,
-  type HatchProblemReason,
 } from './requests';
 import type { HatchAssign } from './types';
+import { buildSingleBlocks } from './singleBlockGroup';
 
+export { SINGLE_LAYER_PITCH, singleBlockLimits } from './singleBlockGroup';
+export { groupPoint, rotatedGroupSize, placeUnit, placeHatch } from './groupTransform';
 export type { GroupNote, GroupProblem, WithGroup } from './requests';
 
 /** Hatch kinds that carry a link's resource into or out of a group. */
@@ -141,55 +142,6 @@ function capacityFor(opts: GroupOptions): (kind: HatchKind, resource: string, un
     return hatchCapacity(kind, hatchTier(kind, key, tier, opts.hatchTiers, followsGroupTier) ?? tier);
   };
 }
-
-/** Blocks from one layer of single-block machines to the next: the machine and two free blocks for pipes. */
-export const SINGLE_LAYER_PITCH = 3;
-
-/**
- * GT single-block machines: a grid with one free block between them, so each keeps open faces for IO.
- * `limits.x` caps the machines per row and `limits.y` stacks the grid in layers, each holding an equal share.
- */
-function singleBlockLayout(count: number, limits: PlanLimits): Unit[] {
-  const layers = Math.max(1, Math.min(limits.y ?? 1, count));
-  const perLayer = Math.ceil(count / layers);
-  const perRow = Math.max(1, Math.min(limits.x ?? Math.ceil(Math.sqrt(perLayer)), perLayer));
-  return Array.from({ length: count }, (_, i) => {
-    const layer = Math.floor(i / perLayer);
-    const at = i % perLayer;
-    return {
-      id: i,
-      origin: [(at % perRow) * 2, layer * SINGLE_LAYER_PITCH, Math.floor(at / perRow) * 3] as Vec3,
-      rotation: 0 as Rotation,
-    };
-  });
-}
-
-/**
- * Limits that fit `count` single-block machines into `room` blocks along X and Z (either way round): the
- * fewest layers that do, else the most `maxLayers` allows with the squarest grid. The grid takes 2 blocks
- * per machine along a row and 3 per row.
- */
-export function singleBlockLimits(count: number, room: [number, number], maxLayers: number): PlanLimits {
-  let best: PlanLimits = { x: null, y: null, z: null };
-  let bestSpan = Infinity;
-  for (let layers = 1; layers <= maxLayers; layers++) {
-    const perLayer = Math.ceil(count / layers);
-    for (let perRow = 1; perRow <= perLayer; perRow++) {
-      const span: [number, number] = [2 * perRow - 1, 3 * Math.ceil(perLayer / perRow) - 2];
-      if ((span[0] <= room[0] && span[1] <= room[1]) || (span[1] <= room[0] && span[0] <= room[1]))
-        return { x: perRow, y: layers, z: null };
-      // Nothing fits yet: remember the squarest grid of the tallest stack.
-      if (layers === maxLayers && Math.max(...span) < bestSpan) {
-        bestSpan = Math.max(...span);
-        best = { x: perRow, y: layers, z: null };
-      }
-    }
-  }
-  return best;
-}
-
-/** Faces a single-block machine offers for IO, in order (its front, north, stays free for the player). */
-const SINGLE_FACES: readonly Dir[] = ['south', 'east', 'west', 'up'];
 
 /** Local disallowed faces of the hatch cell (from the legend of the unit that holds it). */
 function blockedFaces(def: MultiblockDef, units: Unit[], h: HatchPlacement): Dir[] | undefined {
@@ -442,232 +394,4 @@ export function leanGroup(layout: GroupLayout, toward: Toward = {}, avoid: reado
     ...(Object.keys(validity).length > 0 ? { validity } : {}),
     ends: candidateEnds(def, resolved.pack.units, requests, below, shift),
   };
-}
-
-/**
- * Per resource key of `requests`, the box around the cells a hatch for it may take: structure cells with an open
- * face that allow its kind, in its zone, on a unit that asks for it (in the same frame as `shift` gives).
- */
-function candidateEnds(
-  def: MultiblockDef,
-  units: readonly Unit[],
-  requests: readonly HatchRequest[],
-  below: boolean,
-  shift: (p: Vec3) => Vec3,
-): Terminals {
-  const keyed = requests.filter((r) => r.key !== undefined);
-  if (keyed.length === 0 || units.length === 0) return {};
-  const zoned = withHatchZones(def);
-  const ids = units.map((u) => u.id);
-  let sites;
-  try {
-    sites = findSites(zoned, units, below).sites;
-  } catch (err) {
-    // A malformed definition places nothing: nothing to lean to. Anything else is a bug.
-    if (err instanceof DefinitionError) return {};
-    throw err;
-  }
-  const cells = new Map<string, [number, number][]>();
-  for (const r of keyed) {
-    const asked = r.units === 'each' ? ids : r.units;
-    const zone = r.zone === undefined ? undefined : resolveZone(zoned, r.zone);
-    for (const key of r.keys ?? [r.key!]) {
-      const list = cells.get(key) ?? [];
-      for (const site of sites) {
-        if (
-          site.fromBelow ||
-          !site.kinds.has(r.kind) ||
-          !site.faces.some((f) => !site.blocked.get(r.kind)?.has(f.dir))
-        )
-          continue;
-        if (!site.unitIds.some((id) => asked.includes(id) && (zone === undefined || inZone(site, id, zone))))
-          continue;
-        const p = shift(site.pos);
-        list.push([p[0], p[2]]);
-      }
-      cells.set(key, list);
-    }
-  }
-  const out: Record<string, Reach> = {};
-  for (const [key, list] of cells) {
-    const box = reachOf(list);
-    if (box) out[key] = box;
-  }
-  return out;
-}
-
-/** The capacity overload of a placement (the worst one) and its other unmet hatches, one entry each. */
-function problemsOf(r: PlaceResult): GroupProblem[] {
-  const out: GroupProblem[] = [];
-  if (r.capacity?.length) {
-    const worst = r.capacity.reduce((a, c) => (c.remove > a.remove ? c : a));
-    const units = r.capacity.reduce((n, c) => n + c.unitIds.length, 0);
-    out.push({
-      type: 'capacity',
-      needed: worst.needed,
-      fits: worst.fits,
-      remove: worst.remove,
-      units,
-      ...(r.capacity.some((c) => c.mandatory) ? { mandatory: true as const } : {}),
-    });
-  }
-  const seen = new Map<
-    string,
-    { kind: HatchKind; reason: HatchProblemReason; region?: string; keys: Set<string>; ids: Set<number> }
-  >();
-  for (const u of r.unplaced) {
-    if (u.reason === undefined || u.reason === 'capacity' || u.reason === 'noUnit') continue;
-    const id = `${u.kind}\u0000${u.reason}\u0000${u.region ?? ''}`;
-    let e = seen.get(id);
-    if (!e) {
-      e = { kind: u.kind, reason: u.reason, keys: new Set(), ids: new Set() };
-      if (u.region !== undefined) e.region = u.region;
-      seen.set(id, e);
-    }
-    if (u.key !== undefined) e.keys.add(u.key);
-    e.ids.add(u.unitId);
-  }
-  for (const e of seen.values())
-    out.push({
-      type: 'hatch',
-      kind: e.kind,
-      reason: e.reason,
-      ...(e.region !== undefined ? { region: e.region } : {}),
-      resources: [...e.keys],
-      units: e.ids.size,
-    });
-  return out;
-}
-
-function buildSingleBlocks(
-  def: MultiblockDef,
-  count: number,
-  limits: PlanLimits,
-  demand: Demand,
-  assign: GroupOptions['assign'],
-): GroupBuild {
-  const units = singleBlockLayout(count, limits);
-  const flows = Object.entries(demand).flatMap(([kind, list]) =>
-    (list ?? []).map((r) => [kind as HatchKind, r] as const),
-  );
-  const hatches: SiteHatch[] = [];
-  const missing: GroupBuild['missing'] = [];
-  const problems: GroupProblem[] = [];
-  const ids = new Set(units.map((u) => u.id));
-  for (const [, resource] of flows) {
-    const unit = assign?.[resource]?.unit;
-    if (
-      typeof unit === 'number' &&
-      !ids.has(unit) &&
-      !problems.some((p) => p.type === 'assignInactive' && p.resource === resource)
-    )
-      problems.push({ type: 'assignInactive', resource, unit });
-  }
-  for (const u of units)
-    flows.forEach(([kind, resource], i) => {
-      const only = assign?.[resource]?.unit;
-      if (typeof only === 'number' && only !== u.id) return;
-      // More flows than faces: the extras share the top face (a pipe may still come in from any side).
-      hatches.push({
-        kind,
-        resource,
-        cell: u.origin,
-        face: SINGLE_FACES[Math.min(i, SINGLE_FACES.length - 1)],
-        unitIds: [u.id],
-      });
-    });
-  const size: Vec3 = units.length
-    ? [
-        Math.max(...units.map((u) => u.origin[0])) + 1,
-        Math.max(...units.map((u) => u.origin[1])) + 1,
-        Math.max(...units.map((u) => u.origin[2])) + 1,
-      ]
-    : [0, 0, 0];
-  const stats: WallStats = {
-    totalBlocks: units.length,
-    byBlock: { [def.controller.blockId]: units.length },
-    controllers: units.length,
-    hatches: 0,
-    sharedWalls: [],
-    conflicts: [],
-    conflictCells: [],
-    savedBlocks: 0,
-  };
-  return {
-    def,
-    units,
-    hatches,
-    size,
-    pack: { units, requested: count, placed: units.length },
-    loosened: false,
-    unplaced: [],
-    stats,
-    missing,
-    notes: [],
-    problems,
-  };
-}
-
-/**
- * Place a local point of a group of local size `size` on the site: turn it `r` times, then move it (along the
- * ground by `origin`, upwards by `elevation`).
- */
-export function groupPoint(p: Vec3, size: Vec3, r: Rotation, origin: [number, number], elevation = 0): Vec3 {
-  let [x, y, z] = p;
-  let sx = size[0];
-  let sz = size[2];
-  for (let i = 0; i < r; i++) {
-    const nx = sz - 1 - z;
-    z = x;
-    x = nx;
-    [sx, sz] = [sz, sx];
-  }
-  return [x + origin[0], y + elevation, z + origin[1]];
-}
-
-/** Size of the group's bounding box after rotation. */
-export function rotatedGroupSize(size: Vec3, r: Rotation): Vec3 {
-  return r % 2 === 0 ? size : [size[2], size[1], size[0]];
-}
-
-/** A unit of a group, placed on the site (see `groupPoint`). */
-export function placeUnit(
-  def: MultiblockDef,
-  u: Unit,
-  size: Vec3,
-  r: Rotation,
-  origin: [number, number],
-  elevation = 0,
-): Unit {
-  const s = rotatedSize(def, u.rotation);
-  const a = groupPoint(u.origin, size, r, origin, elevation);
-  const b = groupPoint(
-    [u.origin[0] + s[0] - 1, u.origin[1], u.origin[2] + s[2] - 1],
-    size,
-    r,
-    origin,
-    elevation,
-  );
-  return {
-    id: u.id,
-    origin: [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
-    rotation: ((u.rotation + r) % 4) as Rotation,
-    ...(u.variant ? { variant: u.variant } : {}),
-  };
-}
-
-export function placeHatch(
-  h: SiteHatch,
-  size: Vec3,
-  r: Rotation,
-  origin: [number, number],
-  elevation = 0,
-): SiteHatch {
-  const out: SiteHatch = {
-    ...h,
-    cell: groupPoint(h.cell, size, r, origin, elevation),
-    face: rotateDir(h.face, r),
-  };
-  if (h.blocked) out.blocked = h.blocked.map((d) => rotateDir(d, r));
-  return out;
 }

@@ -319,7 +319,10 @@ export function tooltipCasings(ctx) {
       for (const call of findCalls(c.body, fn)) {
         const [count, name] = splitArgs(call.args);
         const text = count === undefined ? null : safe(() => ctx.stringOf(count));
-        const n = name === undefined ? null : stringExpr(name);
+        const n =
+          name === undefined
+            ? null
+            : (stringExpr(name) ?? /^Casings\.(\w+)\.getLocalizedName\(\)$/.exec(name)?.[1]);
         const range = text === null ? null : parseCount(text);
         if (range && n) out.push({ name: n, ...range });
       }
@@ -1013,6 +1016,8 @@ function describe(c) {
 
 /** Whether a tooltip casing name is one of the counted blocks' display names. */
 function casingMatches(tooltipName, ids, names, cands) {
+  const casing = names.reg?.casingsEnum?.get(tooltipName);
+  if (casing && ids.some((id) => names.matches(casing, id))) return true;
   const want = normName(tooltipName);
   for (const c of cands) {
     const n = names.displayName(c);

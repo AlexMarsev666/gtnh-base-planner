@@ -2,7 +2,7 @@
   "id": "exothermic-hearth",
   "name": "Exothermic Hearth",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gregtech/common/tileentities/machines/multi/MTEExothermicHearth.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gregtech/common/tileentities/machines/multi/MTEExothermicHearth.java",
   "size": [23, 43, 23],
   "layers": [
     [
@@ -159,10 +159,10 @@
       "                       ",
       "      AA       AA      ",
       "      BB  AAA  BB      ",
-      "    ACABCCBBBCCBBCA    ",
+      "    ACBBCCBBBCCBBCA    ",
       "   AGDDDDDDDDDDDDDGA   ",
       "   CDA-----------ADC   ",
-      " ABBD-------------DABA ",
+      " ABBD-------------DBBA ",
       " ABBD------F------DBBA ",
       "   CD-------------DC   ",
       "   CD-------------DC   ",
@@ -172,10 +172,10 @@
       "   CD-------------DC   ",
       "   CD-------------DC   ",
       " ABBD------F------DBBA ",
-      " ABAD-------------DBBA ",
+      " ABBD-------------DBBA ",
       "   CDA-----------ADC   ",
       "   AGDDDDDDDDDDDDDGA   ",
-      "    ACBBCCBBBCCBACA    ",
+      "    ACBBCCBBBCCBBCA    ",
       "      BB  AAA  BB      ",
       "      AA       AA      ",
       "                       "
@@ -184,10 +184,10 @@
       "                       ",
       "      AA       AA      ",
       "      BB  AAA  BB      ",
-      "    ACABCCBBBCCBBCA    ",
+      "    ACBBCCBBBCCBBCA    ",
       "   AGFFFFFFFFFFFFFGA   ",
       "   CFA-----------AFC   ",
-      " ABBF-------------FABA ",
+      " ABBF-------------FBBA ",
       " ABBF----FFFFF----FBBA ",
       "   CF---F-----F---FC   ",
       "   CF--F-------F--FC   ",
@@ -197,10 +197,10 @@
       "   CF--F-------F--FC   ",
       "   CF---F-----F---FC   ",
       " ABBF----FFFFF----FBBA ",
-      " ABAF-------------FBBA ",
+      " ABBF-------------FBBA ",
       "   CFA-----------AFC   ",
       "   AGFFFFFFFFFFFFFGA   ",
-      "    ACBBCCBBBCCBACA    ",
+      "    ACBBCCBBBCCBBCA    ",
       "      BB  AAA  BB      ",
       "      AA       AA      ",
       "                       "
@@ -209,10 +209,10 @@
       "                       ",
       "      AA       AA      ",
       "      BB  AAA  BB      ",
-      "    ACABCCBBBCCBBCA    ",
+      "    ACBBCCBBBCCBBCA    ",
       "   AGDDDDDDDDDDDDDGA   ",
       "   CDA-----------ADC   ",
-      " ABBD-------------DABA ",
+      " ABBD-------------DBBA ",
       " ABBD------F------DBBA ",
       "   CD-------------DC   ",
       "   CD-------------DC   ",
@@ -222,10 +222,10 @@
       "   CD-------------DC   ",
       "   CD-------------DC   ",
       " ABBD------F------DBBA ",
-      " ABAD-------------DBBA ",
+      " ABBD-------------DBBA ",
       "   CDA-----------ADC   ",
       "   AGDDDDDDDDDDDDDGA   ",
-      "    ACBBCCBBBCCBACA    ",
+      "    ACBBCCBBBCCBBCA    ",
       "      BB  AAA  BB      ",
       "      AA       AA      ",
       "                       "
@@ -410,9 +410,9 @@
       "                       ",
       "                       ",
       "      AA       AA      ",
-      "    GGGAAAAAAAAAAGG    ",
+      "    GGGAAAAAAAAAGGG    ",
       "    GAAAAAAAAAAAAAG    ",
-      "   AGAA---------AAAA   ",
+      "   AGAA---------AAGA   ",
       "   AAA-----------AAA   ",
       "    AA-----------AA    ",
       "    AA----FFF----AA    ",
@@ -1125,10 +1125,10 @@
   "zones": {
     "dot1": {
       "kinds": ["itemIn", "itemOut", "fluidIn", "fluidOut", "energy", "maintenance"],
-      "text": "1+ Energy Hatch: Any hearth casing\n1 Maintenance Hatch: Any hearth casing\n1 Muffler Hatch: Any hearth casing\n1+ Input Bus/Hatch: Any hearth casing\n1+ Output Bus/Hatch: Any hearth casing"
+      "text": "1+ Energy Hatch: Any hearth casing\n1 Maintenance Hatch: Any hearth casing\n1+ Input Bus/Hatch: Any hearth casing\n1+ Output Bus/Hatch: Any hearth casing"
     },
-    "dot2": { "kinds": ["muffler"] }
+    "dot2": { "kinds": ["muffler"], "text": "1 Muffler Hatch: Top center casing" }
   },
   "wallshare": true,
-  "notes": "Built by the game itself: MTEExothermicHearth (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "Built by the game itself: MTEExothermicHearth (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

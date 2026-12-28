@@ -288,6 +288,9 @@
     "DUMP_EM_INNER_SPACETIME_REINFORCED_EOH_CASING": {
       "from": ["assets/gregtech/textures/blocks/iconsets/EM_INNER_SPACETIME_REINFORCED_EOH_CASING.png"]
     },
+    "DUMP_EM_OUTER_SPACETIME_REINFORCED_EOH_CASING": {
+      "from": ["assets/gregtech/textures/blocks/iconsets/EM_OUTER_SPACETIME_REINFORCED_EOH_CASING.png"]
+    },
     "DUMP_EM_PC": { "from": ["assets/gregtech/textures/blocks/iconsets/EM_PC.png"] },
     "DUMP_EM_PC__EM_COMPUTER": {
       "from": [
@@ -307,6 +310,12 @@
     "DUMP_EM_PC_VENT": { "from": ["assets/gregtech/textures/blocks/iconsets/EM_PC_VENT.png"] },
     "DUMP_EM_PC_VENT_NONSIDE": {
       "from": ["assets/gregtech/textures/blocks/iconsets/EM_PC_VENT_NONSIDE.png"]
+    },
+    "DUMP_EM_POWER": {
+      "from": [
+        "assets/gregtech/textures/blocks/iconsets/EM_POWER.png",
+        "assets/gregtech/textures/blocks/iconsets/EM_POWER_INFINITE.png"
+      ]
     },
     "DUMP_EM_POWER__EM_CONTROLLER": {
       "from": [
@@ -351,6 +360,9 @@
     },
     "DUMP_EXTREME_DENSITY_CASING": {
       "from": ["assets/gregtech/textures/blocks/iconsets/EXTREME_DENSITY_CASING.png"]
+    },
+    "DUMP_EXTRUDER_MACHINE_CASING": {
+      "from": ["assets/gregtech/textures/blocks/iconsets/EXTRUDER_MACHINE_CASING.png"]
     },
     "DUMP_FIELD_RESTRICTING_GLASS": {
       "from": ["assets/goodgenerator/textures/blocks/fieldRestrictingGlass.png"]
@@ -608,14 +620,11 @@
     "DUMP_MACHINE_CASING_ADVANCEDRADIATIONPROOF": {
       "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_ADVANCEDRADIATIONPROOF.png"]
     },
+    "DUMP_MACHINE_CASING_ASSEMBLER": {
+      "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_ASSEMBLER.png"]
+    },
     "DUMP_MACHINE_CASING_AUTOCLAVE": {
       "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_AUTOCLAVE.png"]
-    },
-    "DUMP_MACHINE_CASING_AUTOCLAVE__INDUSTRIAL_EXTRUDER": {
-      "from": [
-        "assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_AUTOCLAVE.png",
-        "assets/miscutils/textures/blocks/iconsets/controllerFaces/industrialExtruder.png"
-      ]
     },
     "DUMP_MACHINE_CASING_AUTOCLAVE__OVERLAY_FRONT_MULTI_AUTOCLAVE": {
       "from": [
@@ -1083,10 +1092,7 @@
       ]
     },
     "DUMP_MACHINE_CASING_SOLID_STEEL": {
-      "from": [
-        "assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_ASSEMBLER.png",
-        "assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_SOLID_STEEL.png"
-      ]
+      "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_SOLID_STEEL.png"]
     },
     "DUMP_MACHINE_CASING_SOLID_STEEL__DRONE_CENTRE_INACTIVE": {
       "from": [
@@ -1320,9 +1326,11 @@
       "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_BRIDGE.png"]
     },
     "DUMP_MACHINE_DIM_INJECTOR": {
+      "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_INJECTOR.png"]
+    },
+    "DUMP_MACHINE_DIM_INJECTOR__MACHINE_DIM_BRIDGE_CONVERGENCE": {
       "from": [
-        "assets/gregtech/textures/blocks/iconsets/EM_POWER.png",
-        "assets/gregtech/textures/blocks/iconsets/EM_POWER_INFINITE.png",
+        "assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_BRIDGE_CONVERGENCE.png",
         "assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_INJECTOR.png"
       ]
     },
@@ -1333,10 +1341,7 @@
       ]
     },
     "DUMP_MACHINE_DIM_TRANS_CASING": {
-      "from": [
-        "assets/gregtech/textures/blocks/iconsets/EM_OUTER_SPACETIME_REINFORCED_EOH_CASING.png",
-        "assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_TRANS_CASING.png"
-      ]
+      "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_DIM_TRANS_CASING.png"]
     },
     "DUMP_MACHINE_HEATPROOFCASING": {
       "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_HEATPROOFCASING.png"]
@@ -1364,7 +1369,6 @@
         "assets/gregtech/textures/blocks/iconsets/OVERLAY_FUSION1.png"
       ]
     },
-    "DUMP_MACHINE_LV_SIDE": { "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_LV_SIDE.png"] },
     "DUMP_MACHINE_MV_SIDE": { "from": ["assets/gregtech/textures/blocks/iconsets/MACHINE_MV_SIDE.png"] },
     "DUMP_MACHINE_MV_SIDE__OVERLAY_FRONT_ELECTRIC_BLAST_FURNACE": {
       "from": [
@@ -1419,10 +1423,10 @@
     "DUMP_MATTER_FABRICATOR_CASING": {
       "from": ["assets/gregtech/textures/blocks/iconsets/MATTER_FABRICATOR_CASING.png"]
     },
-    "DUMP_MATTER_FABRICATOR_CASING__ADV_MACHINE_MATTERFAB_ANIMATED": {
+    "DUMP_MATTER_FABRICATOR_CASING__ADV_MACHINE_MATTERFAB": {
       "from": [
         "assets/gregtech/textures/blocks/iconsets/MATTER_FABRICATOR_CASING.png",
-        "assets/miscutils/textures/blocks/TileEntities/adv_machine_matterfab_animated.png"
+        "assets/miscutils/textures/blocks/TileEntities/adv_machine_matterfab.png"
       ]
     },
     "DUMP_MATTER_GENERATION_COIL": {
@@ -1783,6 +1787,15 @@
         "assets/miscutils/textures/blocks/iconsets/SC_TURBINE.png"
       ]
     },
+    "DUMP_TENSION_RESISTANT_MACHINE_CASING": {
+      "from": ["assets/gregtech/textures/blocks/iconsets/TENSION_RESISTANT_MACHINE_CASING.png"]
+    },
+    "DUMP_TENSION_RESISTANT_MACHINE_CASING__INDUSTRIAL_EXTRUDER": {
+      "from": [
+        "assets/gregtech/textures/blocks/iconsets/TENSION_RESISTANT_MACHINE_CASING.png",
+        "assets/miscutils/textures/blocks/iconsets/controllerFaces/industrialExtruder.png"
+      ]
+    },
     "DUMP_TFFTCASING": { "from": ["assets/kekztech/textures/blocks/TFFTCasing.png"] },
     "DUMP_TFFTCASING__TFFT": {
       "from": [
@@ -1872,48 +1885,48 @@
     },
     "EM_CONTROLLER": {
       "path": "src/main/resources/assets/gregtech/textures/blocks/iconsets/EM_CONTROLLER.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "FRAME_NEUTRONIUM": {
       "path": "src/main/resources/assets/gregtech/textures/blocks/materialicons/NONE/frameGt.png",
       "tint": [250, 250, 250],
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "GOODGENERATOR_1": {
       "path": "src/main/resources/assets/goodgenerator/textures/blocks/essentiaCell/1.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "GOODGENERATOR_ESSENTIAFILTERCASING": {
       "path": "src/main/resources/assets/goodgenerator/textures/blocks/essentiaFilterCasing.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "GOODGENERATOR_MAGICCASING": {
       "path": "src/main/resources/assets/goodgenerator/textures/blocks/MagicCasing.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "GTNHINTERGALACTIC_BASECASING": {
       "path": "src/main/resources/assets/gtnhintergalactic/textures/blocks/spaceElevator/BaseCasing.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "GTNHINTERGALACTIC_CABLEPART": {
       "path": "src/main/resources/assets/gtnhintergalactic/textures/blocks/spaceElevator/CablePart.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "GTNHINTERGALACTIC_INTERNALSTRUCTURE": {
       "path": "src/main/resources/assets/gtnhintergalactic/textures/blocks/spaceElevator/InternalStructure.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "LARGEESSENTIASMELTERY_OFF": {
       "path": "src/main/resources/assets/gregtech/textures/blocks/icons/LargeEssentiaSmeltery_Off.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "MACHINE_CASING_MAGICAL": {
       "path": "src/main/resources/assets/gregtech/textures/blocks/iconsets/MACHINE_CASING_MAGICAL.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     },
     "OVERLAY_FRONT_RESEARCH_COMPLETER": {
       "path": "src/main/resources/assets/gregtech/textures/blocks/iconsets/OVERLAY_FRONT_RESEARCH_COMPLETER.png",
-      "ref": "5.09.54.205"
+      "ref": "5.09.54.277"
     }
   },
   "blocks": {
@@ -1982,7 +1995,6 @@
       "bottom": "DUMP_UEV_TOP_CYCLOTRON_SOLENOID"
     },
     "gregtech:gt.blockcasings@0": { "side": "DUMP_MACHINE_ULV_SIDE" },
-    "gregtech:gt.blockcasings@1": { "side": "DUMP_MACHINE_LV_SIDE" },
     "gregtech:gt.blockcasings@10": { "side": "DUMP_MACHINE_BRONZEPLATEDBRICKS" },
     "gregtech:gt.blockcasings@11": { "side": "DUMP_MACHINE_HEATPROOFCASING" },
     "gregtech:gt.blockcasings@12": { "side": "DUMP_MACHINE_DIM_TRANS_CASING" },
@@ -2044,6 +2056,8 @@
       "bottom": "DUMP_MACHINE_CASING_FRIDGE_BOTTOM"
     },
     "gregtech:gt.blockcasings14@5": { "side": "DUMP_MACHINE_CASING_NAQUADAH_REINFORCED_DISTILLATION" },
+    "gregtech:gt.blockcasings14@6": { "side": "DUMP_EXTRUDER_MACHINE_CASING" },
+    "gregtech:gt.blockcasings14@7": { "side": "DUMP_TENSION_RESISTANT_MACHINE_CASING" },
     "gregtech:gt.blockcasings2@0": { "side": "DUMP_MACHINE_CASING_SOLID_STEEL" },
     "gregtech:gt.blockcasings2@1": { "side": "DUMP_MACHINE_CASING_FROST_PROOF" },
     "gregtech:gt.blockcasings2@10": { "side": "DUMP_MACHINE_CASING_PUMP" },
@@ -2056,7 +2070,7 @@
     "gregtech:gt.blockcasings2@4": { "side": "DUMP_MACHINE_CASING_GEARBOX_TITANIUM" },
     "gregtech:gt.blockcasings2@5": { "side": "DUMP_MACHINE_CASING_GEARBOX_TUNGSTENSTEEL" },
     "gregtech:gt.blockcasings2@6": { "side": "DUMP_MACHINE_CASING_PROCESSOR" },
-    "gregtech:gt.blockcasings2@9": { "side": "DUMP_MACHINE_CASING_SOLID_STEEL" },
+    "gregtech:gt.blockcasings2@9": { "side": "DUMP_MACHINE_CASING_ASSEMBLER" },
     "gregtech:gt.blockcasings3@10": { "side": "DUMP_MACHINE_CASING_GRATE" },
     "gregtech:gt.blockcasings3@11": { "side": "DUMP_MACHINE_CASING_VENT" },
     "gregtech:gt.blockcasings3@12": { "side": "DUMP_MACHINE_CASING_RADIATIONPROOF" },
@@ -2200,7 +2214,7 @@
     },
     "gregtech:gt.blockmachines@1004": {
       "side": "DUMP_MACHINE_DIM_INJECTOR",
-      "front": "DUMP_MACHINE_DIM_INJECTOR__OVERLAY_DTPF_OFF"
+      "front": "DUMP_MACHINE_DIM_INJECTOR__MACHINE_DIM_BRIDGE_CONVERGENCE"
     },
     "gregtech:gt.blockmachines@1006": {
       "side": "DUMP_MACHINE_DIM_INJECTOR",
@@ -2354,7 +2368,7 @@
       "front": "DUMP_LSCBASE_SIDE__MACHINE_CASING_FUSION_GLASS"
     },
     "gregtech:gt.blockmachines@13115": {
-      "side": "DUMP_MACHINE_DIM_INJECTOR",
+      "side": "DUMP_EM_POWER",
       "front": "DUMP_EM_POWER__OVERLAY_FRONT_ADVANCED_MULTIBLOCK_ANIMATED"
     },
     "gregtech:gt.blockmachines@13532": {
@@ -2440,10 +2454,7 @@
       "side": "DUMP_MACHINE_CASING_ROBUST_TUNGSTENSTEEL",
       "front": "DUMP_MACHINE_CASING_ROBUST_TUNGSTENSTEEL__OVERLAY_FRONT_OIL_CRACKER"
     },
-    "gregtech:gt.blockmachines@15300": {
-      "side": "DUMP_MACHINE_DIM_INJECTOR",
-      "front": "DUMP_EM_POWER__EM_CONTROLLER"
-    },
+    "gregtech:gt.blockmachines@15300": { "side": "DUMP_EM_POWER", "front": "DUMP_EM_POWER__EM_CONTROLLER" },
     "gregtech:gt.blockmachines@15310": {
       "side": "DUMP_EM_PC",
       "top": "DUMP_EM_PC_NONSIDE",
@@ -2460,10 +2471,7 @@
       "side": "DUMP_MACHINE_CASING_CLEAN_STAINLESSSTEEL",
       "front": "DUMP_MACHINE_CASING_CLEAN_STAINLESSSTEEL__OVERLAY_FRONT_OIL_CRACKER"
     },
-    "gregtech:gt.blockmachines@15313": {
-      "side": "DUMP_MACHINE_DIM_INJECTOR",
-      "front": "DUMP_EM_POWER__EM_CONTROLLER"
-    },
+    "gregtech:gt.blockmachines@15313": { "side": "DUMP_EM_POWER", "front": "DUMP_EM_POWER__EM_CONTROLLER" },
     "gregtech:gt.blockmachines@15314": {
       "side": "DUMP_TM_TESLA_BASE_SIDES",
       "top": "DUMP_TM_TESLA_BASE_TOP_BOTTOM",
@@ -2482,14 +2490,8 @@
       "bottom": "DUMP_EM_PC_NONSIDE",
       "front": "DUMP_EM_PC__EM_CONTROLLER"
     },
-    "gregtech:gt.blockmachines@15350": {
-      "side": "DUMP_MACHINE_DIM_INJECTOR",
-      "front": "DUMP_EM_POWER__EM_CONTROLLER"
-    },
-    "gregtech:gt.blockmachines@15410": {
-      "side": "DUMP_MACHINE_DIM_INJECTOR",
-      "front": "DUMP_EM_POWER_INFINITE__EM_BHG"
-    },
+    "gregtech:gt.blockmachines@15350": { "side": "DUMP_EM_POWER", "front": "DUMP_EM_POWER__EM_CONTROLLER" },
+    "gregtech:gt.blockmachines@15410": { "side": "DUMP_EM_POWER", "front": "DUMP_EM_POWER_INFINITE__EM_BHG" },
     "gregtech:gt.blockmachines@15411": {
       "side": "DUMP_GRAVITON_TOP_BOTTOM",
       "front": "DUMP_GRAVITON_TOP_BOTTOM__GODFORGE_CONTROLLER"
@@ -2667,8 +2669,8 @@
       "front": "DUMP_MACHINE_CASING_SOLID_STEEL__OVERLAY_FRONT_IMPLOSION_COMPRESSOR"
     },
     "gregtech:gt.blockmachines@15549": {
-      "side": "DUMP_MACHINE_CASING_AUTOCLAVE",
-      "front": "DUMP_MACHINE_CASING_AUTOCLAVE__INDUSTRIAL_EXTRUDER"
+      "side": "DUMP_TENSION_RESISTANT_MACHINE_CASING",
+      "front": "DUMP_TENSION_RESISTANT_MACHINE_CASING__INDUSTRIAL_EXTRUDER"
     },
     "gregtech:gt.blockmachines@15550": {
       "side": "DUMP_MACHINE_CASING_STABLE_GRISIUM",
@@ -3017,7 +3019,7 @@
     },
     "gregtech:gt.blockmachines@799": {
       "side": "DUMP_MATTER_FABRICATOR_CASING",
-      "front": "DUMP_MATTER_FABRICATOR_CASING__ADV_MACHINE_MATTERFAB_ANIMATED"
+      "front": "DUMP_MATTER_FABRICATOR_CASING__ADV_MACHINE_MATTERFAB"
     },
     "gregtech:gt.blockmachines@810": {
       "side": "DUMP_MACHINE_CASING_STABLE_ZIRCONIUM_CARBIDE",
@@ -3385,8 +3387,8 @@
       "bottom": "DUMP_TM_TESLA_WINDING_PRIMARY_TOP_BOTTOM_0"
     },
     "tectech:gt.blockcasingsBA0@10": { "side": "DUMP_EM_INNER_SPACETIME_REINFORCED_EOH_CASING" },
-    "tectech:gt.blockcasingsBA0@11": { "side": "DUMP_MACHINE_DIM_TRANS_CASING" },
-    "tectech:gt.blockcasingsBA0@12": { "side": "DUMP_MACHINE_DIM_INJECTOR" },
+    "tectech:gt.blockcasingsBA0@11": { "side": "DUMP_EM_OUTER_SPACETIME_REINFORCED_EOH_CASING" },
+    "tectech:gt.blockcasingsBA0@12": { "side": "DUMP_EM_POWER" },
     "tectech:gt.blockcasingsBA0@6": {
       "side": "DUMP_TM_TESLA_BASE_SIDES",
       "top": "DUMP_TM_TESLA_BASE_TOP_BOTTOM",
@@ -3398,7 +3400,7 @@
       "top": "DUMP_TM_TESLA_WINDING_SECONDARY_TOP_BOTTOM",
       "bottom": "DUMP_TM_TESLA_WINDING_SECONDARY_TOP_BOTTOM"
     },
-    "tectech:gt.blockcasingsTT@0": { "side": "DUMP_MACHINE_DIM_INJECTOR" },
+    "tectech:gt.blockcasingsTT@0": { "side": "DUMP_EM_POWER" },
     "tectech:gt.blockcasingsTT@1": {
       "side": "DUMP_EM_PC",
       "top": "DUMP_EM_PC_NONSIDE",

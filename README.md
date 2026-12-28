@@ -2,14 +2,14 @@
 
 A 3D planner for [GregTech: New Horizons](https://github.com/GTNewHorizons/GT-New-Horizons-Modpack) multiblocks that share walls, hatches and pipes. Pick a multiblock, set how many you want, and the planner packs them so compatible casings overlap, places shared hatches and routes pipes between them.
 
-It is a layout tool, not a recipe or production-chain calculator. Structures follow GT:NH **2.9.0-RC-2**
-(GT5-Unofficial 5.09.54.205).
+It is a layout tool, not a recipe or production-chain calculator. Structures follow GT:NH **2.9.3**
+(GT5-Unofficial 5.09.54.277).
 
 **Live:** <https://gtnh-base-planner.pages.dev/>
 
 ## Features
 
-- **Catalog of 244 multiblocks** with a picker: every multiblock of GT5-Unofficial 5.09.54.205 but the Mega
+- **Catalog of 244 multiblocks** with a picker: every multiblock of GT5-Unofficial 5.09.54.277 but the Mega
   Industrial Apiary and the Cleanroom. 34 are transcribed and checked by hand: steam machines (Steam Separator,
   Grinder, Squasher, Presser, Hearth, Blender, Purifier, Fuser), Coke Oven, EBF, Vacuum Freezer, Distillation
   Tower, Pyrolyse Oven, Large Turbines, combustion engines, Assembly Line, Large Fluid Extractor, Industrial
@@ -20,7 +20,7 @@ It is a layout tool, not a recipe or production-chain calculator. Structures fol
   [`tools/game-dump`](tools/game-dump/README.md); they are tagged "From game" in the picker, because they are not
   checked by hand (hatch counts follow the controller's tooltip and structure check). Almost every GT multiblock can share walls in game (structure checks do not claim
   casings).
-- **Hatch zones and counts**: hatch placement follows GT5-Unofficial 5.09.54.205. Generated entries carry the
+- **Hatch zones and counts**: hatch placement follows GT5-Unofficial 5.09.54.277. Generated entries carry the
   hatch zones the controller's tooltip names (hint dots) and its hatch counts, and a zone limits which hatch kinds
   may go there. A machine whose hatches do not all fit says so ("hatches don't fit, N wanted and M fit") and how
   many to remove. Hatches also keep the casing minimum of the controller's structure check: no hatch replaces a
@@ -91,14 +91,14 @@ The planner checks layout rules for the transcribed structure only. It is not a 
 ### Templates
 
 1. Switch to TEMPLATE in the top bar. Use INSPECTOR (top right) to open the template panel. The groups and links list is
-   the outline docked at the left (on narrow screens it is the first block of the template panel); the panel at the right is the inspector. With a group selected it shows the group in three tabs: Machine (hatch, machine options, buildability, resources, hatch tiers; the tab shows the number of problems), Packing and Placement, with Duplicate and Remove below. With nothing selected it shows the template: its problems and notes, then the tabs Layout (name, size) and Routing. The tab you last used stays when you select another group.
+   the outline docked at the left (on narrow screens it is the first block of the template panel); the panel at the right is the inspector. With a group selected it shows the group in three tabs: Machine (hatch, machine options, buildability, resources, hatch tiers; the tab shows the number of problems), Packing and Placement, with Duplicate and Remove below. With a port selected it shows the port: its resource and direction (turning it around turns its links with it), colour, Void (outputs only), X/Z placement with Auto place, and Remove port. Clicking a pipe or cable selects that net and shows its route stats, colour and a Highlight only this switch. With nothing selected it shows the template: its problems and notes, then the tabs Layout (name, size) and Routing. The tab you last used stays when you select another group.
    The top bar holds Undo and Redo, IMPORT FROM GTNH PLANNER, BLOCKS and the Share menu (copy share link, download or open
    JSON, reset the template; a reset can be undone). The toolbar over the scene has ARRANGE, OPTIMIZE and NEAT, and the
    view chips Pipes, Cables, Flow (the flow animation), X-ray and Icons (item icons).
    An empty template shows a Start a template card over the scene: add a multiblock from the catalog, add the machine open in
    the Machine view, or import from GTNH Planner (also: a single-block machine, a placeholder, or open a JSON file). It goes
    away with the first group. While a group or port is selected, a one-line strip at the bottom left lists the main keys
-   (drag to move, arrows to nudge, R to turn, or A to auto place a port); its ? button opens the full list of shortcuts.
+   (drag to move, arrows to nudge, R to turn, A to auto place a port, F to frame it, Delete to remove it); its ? button opens the full list of shortcuts.
 2. Import a chain (IMPORT FROM GTNH PLANNER), or build one by hand: + ADD in the outline's Groups heading opens a menu
    (Add multiblock, Add single-block machine, Add placeholder; Escape or a click elsewhere closes it, the arrow keys
    move through it). A group that GT would not form shows a badge with its number of problems. + LINK in the Links
@@ -131,7 +131,8 @@ The planner checks layout rules for the transcribed structure only. It is not a 
    and Delete removes it. The panel edits the selected group: its label and machine, count, limits and extra
    hatches, and X, Z and height to place it exactly. Template inputs and outputs (the chests, tanks and energy
    blocks on the edge) move the same way: click one, then drag it or use the arrows; A gives it back to
-   automatic placement. Ports stand on the ground, so they have no height. Ctrl+Z (or the Undo button in the top bar) undoes any
+   automatic placement, F frames it, Delete removes it (and the links that end at it), and the panel edits its
+   direction, colour, Void and X/Z. Ports stand on the ground, so they have no height. Ctrl+Z (or the Undo button in the top bar) undoes any
    change to the template (Ctrl+Shift+Z or Ctrl+Y, or Redo, redoes it). Moving a group past an edge grows the template
    that way (and ARRANGE grows it when the chain does not fit). While you move or turn groups the pipes wait,
    shown faded, and are routed again a moment after you stop.
@@ -161,8 +162,8 @@ The planner checks layout rules for the transcribed structure only. It is not a 
    whose voltage does not match the tier a machine takes, or a transformer GT does not make, is reported under
    PROBLEMS. PROBLEMS lists what could not be met; Notes
    lists what the build did on its own (spread resources, a wall-sharing fallback) and is not a problem.
-4. Click a pipe, a legend entry or a link in the outline to highlight one resource; the other nets fade. The bottom line shows the
-   selected group or net, and PROBLEMS lists overlaps, groups outside the template, hatches that did not fit and
+4. Click a pipe, a legend entry or a link in the outline to highlight one resource; the other nets fade. A clicked pipe opens its net
+   inspector; the bottom line shows the selected group or net, and PROBLEMS lists overlaps, groups outside the template, hatches that did not fit and
    pipes that could not be routed.
 
 In the import dialog every recipe node can be placed as a catalog multiblock, a single-block machine (a
@@ -171,7 +172,8 @@ yet), a template port (passive sources such as crops, bees and ore veins) or ski
 in [`src/data/gtnhplanner-machines.ts`](src/data/gtnhplanner-machines.ts); names it does not list are also
 looked up among the machine types GT gives each multiblock ("Vacuum Furnace" is the Utupu-Tanuri), which
 `tools/gt-source/machine-types.mjs` collects. The template is sized to the chain, and each port sits on the
-edge nearest the groups it serves. After an import the template is shown at once with the plain layout, then optimized
+edge nearest the groups it serves; a node's overclock tier becomes its group tier (valid voltage tiers set
+hatches, bus sizes and the hull look of single-block machines). After an import the template is shown at once with the plain layout, then optimized
 in the background (the box "Optimize the layout after import" in the dialog, on by default; Undo brings the plain layout
 back). ARRANGE, NEAT and OPTIMIZE stay in the toolbar over the scene for later. Storages between machines are passed
 through; product drains become output ports, trash drains void ports. Thaumcraft aspect flows are left out.
@@ -272,8 +274,8 @@ from GT's `GlassTier.RegisterGlassTiers`: the Borosilicate series `bartworks:BW_
 above it is a `glassTier` error from `checkValidity`; a glass with no known tier (the planner's own
 `gt.glass.reinforced` stand-in) sets no limit. The Glass picker sets it. `dataAccess` is the Data Access Hatch of the
 Assembly Lines (GT's `DataHatchElement.DataAccess`), a hatch kind like the others: on the grate casings of the later slices,
-none required and at most one (`requiredHatches`, from `al_too_many_data_access_hatch`). It is the last of the hatch kinds
-(bit 9 of a link's hatch mask), so links made before it decode as they did.
+none required and at most one (`requiredHatches`, from `al_too_many_data_access_hatch`). It keeps bit 9 in share links.
+The Elemental Duplicator requires one Data Orb Repository (`dataOrb`, bit 10) per machine.
 
 **Heating coils.** A structure with GT's `ofCoil(...)` element (or its own `instanceof IHeatingCoil` check, the Large
 Chemical Reactor) forms with any coil tier as long as all its coils are the same. `coils.chars` names the legend keys that
@@ -345,6 +347,22 @@ public/        static files copied as-is (favicon, generated texture atlas)
 e2e/           Playwright tests
 tools/         offline tooling (game dump import, GT source reader, texture sources)
 ```
+
+### Architecture
+
+- [Machine planning](src/model/plan.ts) and [site building](src/model/site/build.ts) run independently of Svelte.
+  [Group hatch candidates](src/model/site/groupHatches.ts) describe where a resource can connect.
+  [Wire estimates](src/model/site/wireEstimate.ts) score layouts before the [router](src/model/site/router.ts) finds actual paths.
+- [Hatch kinds](src/model/multiblock/types.ts) are shared by catalog validation and share links. Existing bit positions
+  encode saved links, so append new kinds and keep the old order.
+- [Site commands](src/ui/siteCommands.ts) and [editing](src/ui/siteEditing.ts) share placement helpers in
+  [siteOrigin](src/ui/siteOrigin.ts). Use [waitForSiteBuild](src/ui/waitForSiteBuild.ts) to wait for a matching
+  template or group. Set `routed` when the operation needs pipes as well as machines.
+- [Worker channels](src/ui/workerChannel.ts) own message handlers for one worker lifetime. The machine and site
+  controllers decide which jobs to cancel and which results to publish.
+- The [renderer](src/render/renderer.ts) owns the shared cube geometry. The [selection layer](src/render/selectionLayer.ts)
+  releases its own highlights and outlines. [Pointer handling](src/render/scenePointer.ts) translates picking and
+  dragging into callbacks.
 
 ## Deployment
 

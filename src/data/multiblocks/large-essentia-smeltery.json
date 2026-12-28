@@ -2,7 +2,7 @@
   "id": "large-essentia-smeltery",
   "name": "Large Essentia Smeltery",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/goodgenerator/blocks/tileEntity/MTELargeEssentiaSmeltery.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/goodgenerator/blocks/tileEntity/MTELargeEssentiaSmeltery.java",
   "size": [5, 5, 5],
   "layers": [
     ["  A  ", " AAA ", " AAA ", " AAA ", "  A  "],
@@ -46,5 +46,5 @@
   "minCasings": [{ "chars": ["A"], "min": 24 }],
   "defaultHatches": ["itemIn", "energy", "maintenance", "muffler"],
   "wallshare": true,
-  "notes": "Generated from MTELargeEssentiaSmeltery (GT5-Unofficial 5.09.54.205) by tools/gt-source: the structure is copied cell by cell; hatch counts follow the controller's tooltip and structure check. Mirrored in X to match the game: StructureLib's first axis points west for a controller facing north."
+  "notes": "Generated from MTELargeEssentiaSmeltery (GT5-Unofficial 5.09.54.277) by tools/gt-source: the structure is copied cell by cell; hatch counts follow the controller's tooltip and structure check. Mirrored in X to match the game: StructureLib's first axis points west for a controller facing north."
 }

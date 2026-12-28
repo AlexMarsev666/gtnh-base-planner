@@ -45,6 +45,21 @@ describe('arrangeBlockReason', () => {
 });
 
 describe('whenBuilt', () => {
+  it('ignores a retained error from a different template', async () => {
+    const s = imported();
+    const builds = writable<SiteResult>({ build: null, error: 'earlier', of: emptySite() });
+    const ready = whenBuilt(s, writable(s), builds);
+    builds.set(resultOf(s));
+    expect(await ready).toBe(true);
+  });
+
+  it('does not start a build after the imported template has already been replaced', async () => {
+    const builds = writable<SiteResult>({ build: null, error: null });
+    const subscribe = vi.spyOn(builds, 'subscribe');
+    expect(await whenBuilt(imported(), writable(emptySite()), builds)).toBe(false);
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
   it('waits for the imported template to be built and routed, not for groups alone or for another site', async () => {
     const s = imported();
     const sites = writable(s);

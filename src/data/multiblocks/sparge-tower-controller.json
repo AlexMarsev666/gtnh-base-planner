@@ -2,7 +2,7 @@
   "id": "sparge-tower-controller",
   "name": "Sparge Tower Controller",
   "generated": true,
-  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.205/src/main/java/gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTESpargeTower.java",
+  "source": "https://github.com/GTNewHorizons/GT5-Unofficial/blob/5.09.54.277/src/main/java/gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTESpargeTower.java",
   "size": [3, 8, 3],
   "layers": [
     ["A~A", "AAA", "AAA"],
@@ -62,5 +62,5 @@
   },
   "variants": [0, 1],
   "wallshare": true,
-  "notes": "57 hatch cells also take the kinds their structure element accepts in the source. Built by the game itself: MTESpargeTower (GT5-Unofficial 5.09.54.205) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
+  "notes": "57 hatch cells also take the kinds their structure element accepts in the source. Built by the game itself: MTESpargeTower (GT5-Unofficial 5.09.54.277) placed every block with the hologram's construct() (tools/game-dump). Hatch counts and zones follow the controller's tooltip."
 }

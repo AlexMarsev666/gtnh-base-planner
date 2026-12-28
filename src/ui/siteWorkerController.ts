@@ -1,3 +1,4 @@
+import { connectWorker, defaultSiteWorker, type WorkerChannel } from './workerChannel';
 import {
   buildSiteFromGtnh,
   type GtnhProject,
@@ -85,6 +86,7 @@ export interface SiteWorkerController {
 
 type BuildRequest = { site: SiteState; opts: SiteBuildOptions; pending: boolean };
 interface PendingImport {
+  detachAbort?: () => void;
   project: GtnhProject;
   choices: Map<string, MachineChoice>;
   opts: ImportOptions;
@@ -104,11 +106,7 @@ interface PendingArrange {
   reject: (err: Error) => void;
 }
 
-/** The site build worker, or null where workers are unavailable. */
-export function defaultSiteWorker(): Worker | null {
-  if (typeof Worker === 'undefined') return null;
-  return new Worker(new URL('./siteWorker.ts', import.meta.url), { type: 'module' });
-}
+export { defaultSiteWorker } from './workerChannel';
 
 /**
  * Runs site builds and imports in a worker, one at a time: while one runs, only the newest build request
@@ -119,7 +117,7 @@ export function createSiteWorkerController(
   events: SiteWorkerEvents,
   createWorker: () => Worker | null = defaultSiteWorker,
 ): SiteWorkerController {
-  let worker: Worker | null = null;
+  let worker: WorkerChannel<SiteWorkerRequest> | null = null;
   let workerFailed = false;
   let nextId = 0;
   /** What the worker is on, if anything. */
@@ -148,7 +146,7 @@ export function createSiteWorkerController(
     try {
       imp.resolve(buildSiteFromGtnh(imp.project, imp.choices, imp.opts, here()));
     } catch (err) {
-      imp.reject(err instanceof Error ? err : new Error(String(err)));
+      imp.reject(asError(err));
     }
   }
 
@@ -170,14 +168,24 @@ export function createSiteWorkerController(
     }
   }
 
+  function releaseJob() {
+    const job = inFlight;
+    inFlight = null;
+    if (job && 'import' in job) job.import.detachAbort?.();
+    return job;
+  }
+
+  function terminateWorker() {
+    worker?.terminate();
+    worker = null;
+    return releaseJob();
+  }
+
   /** The worker cannot be used: finish what it was doing here, and build here from now on. */
   function fallBack(err: unknown): void {
     warnOnce('siteWorker', err);
-    worker?.terminate();
-    worker = null;
     workerFailed = true;
-    const was = inFlight;
-    inFlight = null;
+    const was = terminateWorker();
     if (was && 'import' in was) importHere(was.import);
     if (was && 'arrange' in was) arrangeLocally(was.arrange);
     const req = queued ?? (was && 'build' in was ? was.build : null);
@@ -188,10 +196,7 @@ export function createSiteWorkerController(
 
   /** Drops whatever the worker is doing (its result is no longer wanted). */
   function stopWorker(reason: JobCancelled['reason']): void {
-    worker?.terminate();
-    worker = null;
-    const was = inFlight;
-    inFlight = null;
+    const was = terminateWorker();
     if (was && 'import' in was) was.import.reject(new JobCancelled(reason));
     if (was && 'arrange' in was) {
       was.arrange.reject(new JobCancelled(reason));
@@ -199,7 +204,7 @@ export function createSiteWorkerController(
     }
   }
 
-  function startWorker(): Worker | null {
+  function startWorker(): WorkerChannel<SiteWorkerRequest> | null {
     if (worker || workerFailed) return worker;
     let w: Worker | null;
     try {
@@ -212,52 +217,41 @@ export function createSiteWorkerController(
       workerFailed = true;
       return null;
     }
-    worker = w;
-    w.onmessage = (e: MessageEvent<SiteWorkerResponse>) => {
-      const msg = e.data;
-      const job = inFlight;
-      if (!job || msg.id !== job.id) return;
-      if ('progress' in msg) {
-        if ('arrange' in job) events.onProgress?.(msg.progress);
-        return;
-      }
-      if ('partial' in msg && msg.partial) {
-        // Groups first; the routed build of the same request is still coming.
-        if (!queued && 'build' in job)
-          events.onBuild({ build: msg.build, error: null, pending: true, of: job.build.site });
-        events.onBusy(true, true);
-        return;
-      }
-      inFlight = null;
-      if ('import' in job) {
-        if ('imported' in msg) job.import.resolve(msg.imported);
-        else job.import.reject(new Error('error' in msg ? msg.error : 'Import failed'));
-      } else if ('arrange' in job) {
-        events.onProgress?.(null);
-        if ('arranged' in msg) job.arrange.resolve(msg.arranged);
-        else job.arrange.reject(new Error('error' in msg ? msg.error : 'Arrange failed'));
-      } else if ('error' in msg) {
-        warnOnce('buildSite', msg.error);
-        events.onBuild({ build: null, error: msg.error, of: job.build.site });
-      } else if ('build' in msg)
-        events.onBuild({ build: msg.build, error: null, pending: job.build.pending, of: job.build.site });
-      sendQueued();
-    };
-    w.onerror = (e) => {
-      e.preventDefault();
-      fallBack(e.message || 'Site worker failed');
-    };
-    w.onmessageerror = () => fallBack('Site worker message could not be read');
-    return w;
-  }
-
-  function post(w: Worker, msg: SiteWorkerRequest): void {
-    try {
-      w.postMessage(msg);
-    } catch (err) {
-      // Not cloneable (should not happen: sites and projects are plain data).
-      fallBack(err);
-    }
+    worker = connectWorker<SiteWorkerRequest, SiteWorkerResponse>(
+      w,
+      'Site',
+      (msg) => {
+        const job = inFlight;
+        if (!job || msg.id !== job.id) return;
+        if ('progress' in msg) {
+          if ('arrange' in job) events.onProgress?.(msg.progress);
+          return;
+        }
+        if ('partial' in msg && msg.partial) {
+          // Groups first; the routed build of the same request is still coming.
+          if (!queued && 'build' in job)
+            events.onBuild({ build: msg.build, error: null, pending: true, of: job.build.site });
+          events.onBusy(true, true);
+          return;
+        }
+        releaseJob();
+        if ('import' in job) {
+          if ('imported' in msg) job.import.resolve(msg.imported);
+          else job.import.reject(new Error('error' in msg ? msg.error : 'Import failed'));
+        } else if ('arrange' in job) {
+          events.onProgress?.(null);
+          if ('arranged' in msg) job.arrange.resolve(msg.arranged);
+          else job.arrange.reject(new Error('error' in msg ? msg.error : 'Arrange failed'));
+        } else if ('error' in msg) {
+          warnOnce('buildSite', msg.error);
+          events.onBuild({ build: null, error: msg.error, of: job.build.site });
+        } else if ('build' in msg)
+          events.onBuild({ build: msg.build, error: null, pending: job.build.pending, of: job.build.site });
+        sendQueued();
+      },
+      fallBack,
+    );
+    return worker;
   }
 
   function sendQueued(): void {
@@ -275,7 +269,7 @@ export function createSiteWorkerController(
       return;
     }
     inFlight = { id: ++nextId, build: req };
-    post(w, { id: inFlight.id, type: 'build', site: req.site, opts: req.opts });
+    w.post({ id: inFlight.id, type: 'build', site: req.site, opts: req.opts });
   }
 
   return {
@@ -319,17 +313,16 @@ export function createSiteWorkerController(
           return;
         }
         inFlight = { id: ++nextId, import: imp };
-        signal?.addEventListener(
-          'abort',
-          () => {
-            // Only if the worker is still on this very import.
+        if (signal) {
+          const onAbort = () => {
             if (!inFlight || !('import' in inFlight) || inFlight.import !== imp) return;
             stopWorker('aborted');
             sendQueued();
-          },
-          { once: true },
-        );
-        post(w, { id: inFlight.id, type: 'import', project, choices, opts });
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+          imp.detachAbort = () => signal.removeEventListener('abort', onAbort);
+        }
+        w.post({ id: inFlight.id, type: 'import', project, choices, opts });
       });
     },
 
@@ -354,7 +347,7 @@ export function createSiteWorkerController(
           return;
         }
         inFlight = { id: ++nextId, arrange: job };
-        post(w, { id: inFlight.id, type: 'arrange', site, routing, optimize });
+        w.post({ id: inFlight.id, type: 'arrange', site, routing, optimize });
       });
     },
 

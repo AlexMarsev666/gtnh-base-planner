@@ -55,6 +55,17 @@ export type TemplateTab = 'layout' | 'routing';
 export const templateTab = writable<TemplateTab>('layout');
 /** Selected net id (from clicking a pipe): shown in the info line. */
 export const siteNet = writable<number | null>(null);
+// A net is never selected together with a group, a port, a link or the new link form.
+siteNet.subscribe((id) => {
+  if (id === null) return;
+  siteGroup.set(null);
+  sitePort.set(null);
+  siteLink.set(null);
+  siteLinkDraft.set(false);
+});
+for (const selection of [siteGroup, sitePort, siteLink])
+  selection.subscribe((id) => id !== null && siteNet.set(null));
+siteLinkDraft.subscribe((on) => on && siteNet.set(null));
 /** Resource key whose nets are highlighted; every other net is drawn faded. */
 export const isolate = writable<string | null>(null);
 // Selecting a link isolates its resource; deselecting it ends that, unless something else is isolated by now.

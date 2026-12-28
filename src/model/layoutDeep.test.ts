@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getMultiblock } from '../data/catalog';
 import { rotatedSize } from './geometry';
-import { layoutCandidates, packUnits } from './layout/packer';
+import { packUnits } from './layout/packer';
 import { loosenings } from './layout/variants';
 import type { Vec3 } from './core/types';
 import type { MultiblockDef, PlanLimits, Unit } from './multiblock/types';

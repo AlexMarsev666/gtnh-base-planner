@@ -26,6 +26,7 @@ const HATCH_BLOCK: Record<HatchKind, string> = {
   muffler: 'gt.hatch.muffler',
   steamIn: 'gt.hatch.steamInput',
   dataAccess: 'gt.hatch.dataAccess',
+  dataOrb: 'gt.hatch.dataOrb',
 };
 
 function rows(): BlockVisual[][] {

@@ -12,6 +12,7 @@ export const DEFAULT_HATCH_COLORS: Record<HatchKind, string> = {
   muffler: '#8a8f96',
   steamIn: '#c9b99a',
   dataAccess: '#3fc9b0',
+  dataOrb: '#bc85f2',
 };
 
 /** Neutral colour of a pipe junction and of the marker of a site hatch holding several resources. */

@@ -49,7 +49,7 @@ const ZONES_OUT = join(ROOT, 'src/data/hatch-zones.generated.json');
 const SHAPES_OUT = join(ROOT, 'src/data/gt-shapes.generated.json');
 /** Faces the old source converter (tools/gt-source) wrote; read once to carry over the entries it still owns. */
 const OLD_TEXTURES = join(ROOT, 'tools/gt-source/textures.generated.json');
-const TAG = '5.09.54.205';
+const TAG = '5.09.54.277';
 const REPO = `https://github.com/GTNewHorizons/GT5-Unofficial/blob/${TAG}/src/main/java/`;
 /**
  * Controller classes GT renamed since an entry was generated: new outer class name -> the previous one. The entry
@@ -61,6 +61,7 @@ const RENAMED_CLASSES = {
 
 /** GT `HatchElement` names → planner hatch kinds. Machine-specific kinds (data, laser, ...) are left out. */
 const HATCH_KIND = {
+  ElementalDataOrbHatch: 'dataOrb',
   InputBus: 'itemIn',
   OutputBus: 'itemOut',
   InputHatch: 'fluidIn',
@@ -87,6 +88,7 @@ const HATCH_ORDER = [
   'muffler',
   'steamIn',
   'dataAccess',
+  'dataOrb',
 ];
 const HATCH_BLOCKS = {
   itemIn: 'gt.hatch.inputBus',
@@ -99,6 +101,7 @@ const HATCH_BLOCKS = {
   muffler: 'gt.hatch.muffler',
   steamIn: 'gt.hatch.steamInput',
   dataAccess: 'gt.hatch.dataAccess',
+  dataOrb: 'gt.hatch.dataOrb',
 };
 /**
  * Legend characters in assignment order. Single UTF-16 units only (the layers are indexed per unit), and never
@@ -410,6 +413,8 @@ export function convertStructure(
     // name is not required (an allowed dynamo hatch is no requirement).
     tooltip.rules.length ? {} : estimate,
   );
+  // MTEElementalDuplicator.checkMachine requires exactly one repository.
+  if (kinds.includes('dataOrb')) required.dataOrb = { min: 1, max: 1 };
   const requiredSorted = Object.fromEntries(
     HATCH_ORDER.filter((k) => required[k]).map((k) => [k, required[k]]),
   );
@@ -430,6 +435,13 @@ export function convertStructure(
         ...e.hatches.filter((k) => kinds.includes(k)),
       ]);
   const zones = zonesOf(regionKinds, tooltip.rules);
+  // These two controllers accept an optional fluid output in the structure definition
+  // but list only the required output bus in the tooltip.
+  if (['MTEIsaMill', 'MTEPreciseAssembler'].includes(classNames(ctrl.source_class).outer)) {
+    for (const [region, zone] of Object.entries(zones))
+      if (regionKinds[region].includes('fluidOut') && !zone.kinds.includes('fluidOut'))
+        zone.kinds = sortKinds([...zone.kinds, 'fluidOut']);
+  }
   const names = classNames(ctrl.source_class);
   const notes = [
     sealed.length ? `The structure has no open face for: ${sealed.join(', ')} (left out of the plan).` : '',
@@ -1265,6 +1277,7 @@ export async function build(opts) {
     muffler: /^Muffler Hatch \(LV\)$/,
     steamIn: /^Input Hatch \(LV\)$/,
     dataAccess: /^Data Access Hatch$/,
+    dataOrb: /^Data Orb Repository$/,
   };
   const hatchOverlays = {};
   for (const [kind, re] of Object.entries(HATCH_MTE)) {
@@ -1547,7 +1560,7 @@ function writeAttribution(paths, carried) {
     '### Files used by the generated catalog entries',
     '',
     'The face tiles of the generated catalog entries (`tools/texture-sources/DUMP_*.png`, see',
-    '[`tools/game-dump/`](tools/game-dump/)) are these block sprites of the GT5-Unofficial `5.09.54.205` jar (the',
+    '[`tools/game-dump/`](tools/game-dump/)) are these block sprites of the GT5-Unofficial `5.09.54.277` jar (the',
     'resources under `src/main/resources/` in the repository), tinted and layered the way the game draws them:',
     '',
     ...paths.map((p) => `- \`src/main/resources/${p}\``),
