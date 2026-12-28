@@ -135,15 +135,6 @@
 </div>
 
 <style>
-  .sub {
-    margin-top: 20px;
-  }
-  .sub-title {
-    margin: 0 0 6px;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
   .sub-label {
     margin: 12px 0 0;
   }
@@ -153,14 +144,6 @@
     align-items: center;
     gap: 4px 18px;
     margin: 2px 0 6px;
-  }
-  .pair {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .pair > span {
-    white-space: nowrap;
   }
   .col {
     display: flex;
@@ -172,14 +155,6 @@
     grid-template-columns: repeat(3, auto);
     justify-content: space-between;
     gap: 6px 4px;
-  }
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .hint {
-    margin: 8px 0 0;
   }
   .hint.warn {
     color: var(--text);

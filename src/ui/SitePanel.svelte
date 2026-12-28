@@ -276,29 +276,13 @@
 
 <style>
   .drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
     width: 340px;
-    background: var(--bg);
-    border-left: 1px solid var(--line);
-    z-index: 40;
-    overflow-y: auto;
-    padding: 0 var(--gutter) 48px;
   }
   .top {
-    height: var(--bar-h);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     position: sticky;
     top: 0;
     background: var(--bg);
     z-index: 1;
-  }
-  .title {
-    color: var(--text);
   }
   section {
     margin-top: 32px;
@@ -359,23 +343,10 @@
     .narrow-only {
       display: none;
     }
-    /* Below the top bar, so its buttons stay reachable while the drawer is open. */
-    .drawer {
-      top: var(--bar-h);
-      z-index: 28;
-    }
   }
   @media (max-width: 640px) {
     .drawer {
-      top: auto;
-      left: 0;
       width: auto;
-      max-height: 62vh;
-      border-left: 0;
-      border-top: 1px solid var(--line);
-    }
-    .top {
-      height: 48px;
     }
     section {
       margin-top: 20px;

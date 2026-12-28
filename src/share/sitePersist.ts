@@ -1,7 +1,17 @@
 import type { SiteState } from '../model/site/types';
 import { keepBackup } from './backups';
 import { MAX_SITE_JSON_BYTES, PlanFormatError } from './binary';
-import type { LocationLike, StorageLike, WindowLike } from './persist';
+import {
+  browserStorage,
+  browserWindow,
+  clearHashParams,
+  downloadText,
+  hashParam,
+  hashUrl,
+  type LocationLike,
+  type StorageLike,
+  type WindowLike,
+} from './browser';
 import {
   decodeSiteWithReport,
   encodeSite,
@@ -19,18 +29,7 @@ export const SITE_BACKUP_PREFIX = `${SITE_STORAGE_KEY}:backup-`;
 export const MODE_STORAGE_KEY = 'gtnh-planner:mode';
 export const SITE_HASH_PARAM = 's';
 
-function browserStorage(): StorageLike | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function browserWindow(): WindowLike | null {
-  const g = globalThis as { location?: LocationLike; history?: WindowLike['history'] };
-  return g.location && g.history ? { location: g.location, history: g.history } : null;
-}
+export { downloadText };
 
 export interface StoredSiteResult {
   site: SiteState | null;
@@ -106,53 +105,31 @@ export function saveMode(mode: AppMode, storage: StorageLike | null = browserSto
   }
 }
 
-function hashParts(hash: string): string[] {
-  const body = hash.startsWith('#') ? hash.slice(1) : hash;
-  return body === '' ? [] : body.split('&');
-}
-
 export function hashSiteParam(hash: string): string | null {
-  for (const part of hashParts(hash)) if (part.startsWith(`${SITE_HASH_PARAM}=`)) return part.slice(2);
-  return null;
+  return hashParam(hash, SITE_HASH_PARAM);
 }
 
 export async function readHashSite(
   loc: Pick<LocationLike, 'hash'> | null = browserWindow()?.location ?? null,
 ): Promise<SiteLoad | null> {
-  const value = loc ? hashSiteParam(loc.hash) : null;
+  const value = loc ? hashParam(loc.hash, SITE_HASH_PARAM) : null;
   return value === null ? null : decodeSiteWithReport(value);
 }
 
 export function clearSiteHash(win: WindowLike | null = browserWindow()): void {
-  if (!win || win.location.hash === '') return;
-  const rest = hashParts(win.location.hash).filter((p) => !p.startsWith(`${SITE_HASH_PARAM}=`));
-  const url = win.location.pathname + win.location.search + (rest.length ? `#${rest.join('&')}` : '');
-  win.history.replaceState(win.history.state, '', url);
+  clearHashParams(win, [SITE_HASH_PARAM]);
 }
 
 export async function siteHashUrl(
   site: SiteState,
   href: string = browserWindow()?.location.href ?? '',
 ): Promise<string> {
-  return `${href.split('#')[0] ?? ''}#${SITE_HASH_PARAM}=${await encodeSite(site)}`;
+  return hashUrl(href, SITE_HASH_PARAM, await encodeSite(site));
 }
 
 export async function readSiteFile(file: Blob): Promise<SiteLoad> {
   if (file.size > MAX_SITE_JSON_BYTES) throw new PlanFormatError('Site file is too large.');
   return siteFromJsonWithReport(await file.text());
-}
-
-export function downloadText(text: string, fileName: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.rel = 'noopener';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function downloadSiteJson(site: SiteState, fileName = 'gtnh-site.json'): void {

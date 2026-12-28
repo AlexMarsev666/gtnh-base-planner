@@ -126,13 +126,7 @@
     margin-top: 16px;
   }
   .row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
     min-height: 26px;
-  }
-  .hint {
-    margin: 8px 0 0;
   }
   .foot {
     margin-top: 16px;

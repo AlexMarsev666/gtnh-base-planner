@@ -35,34 +35,9 @@
 
 <style>
   .stats {
-    position: fixed;
     /* Leaves room for the axis gizmo (bottom-left) and the hatch legend (bottom-right). */
     left: 160px;
     right: 160px;
-    bottom: 30px;
-    display: flex;
-    justify-content: center;
-    z-index: 10;
-    pointer-events: none;
-  }
-  .box {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 2px 0;
-    padding: 6px 12px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 13px;
-    letter-spacing: normal;
-    text-transform: none;
-    color: var(--muted);
-    text-align: center;
-  }
-  .dot {
-    margin: 0 8px;
-    color: var(--faint);
   }
   .selected {
     color: var(--text);
@@ -72,17 +47,6 @@
     .stats {
       left: var(--gutter);
       right: var(--gutter);
-      bottom: auto;
-      top: calc(var(--bar-h) + 2px);
-      justify-content: flex-start;
-    }
-    .box {
-      justify-content: flex-start;
-      column-gap: 14px;
-    }
-    /* Wrapped lines must not start with a dangling separator. */
-    .dot {
-      display: none;
     }
   }
 </style>

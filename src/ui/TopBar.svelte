@@ -90,21 +90,6 @@
 </header>
 
 <style>
-  .bar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: var(--bar-h);
-    padding: 0 var(--gutter);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
-    z-index: 30;
-    color: var(--text);
-  }
   .name {
     display: flex;
     align-items: center;
@@ -141,58 +126,20 @@
   .count-label {
     color: var(--muted);
   }
-  .spacer {
-    flex: 1;
-  }
-  .right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: none;
-  }
 
   @media (max-width: 900px) {
     .count-label {
       display: none;
     }
   }
-  @media (max-width: 760px) {
-    .bar {
-      gap: 8px;
-    }
-    .right {
-      gap: 4px;
-    }
-    .right :global(.btn) {
-      padding: 0 8px;
-    }
-  }
   @media (max-width: 640px) {
     .bar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: 1fr 1fr;
       grid-template-areas:
         'modes right'
         'name count';
-      align-items: center;
-      padding: 4px 10px;
-      gap: 4px 8px;
-    }
-    .modes {
-      grid-area: modes;
-    }
-    .name {
-      grid-area: name;
     }
     .count {
       grid-area: count;
-    }
-    .right {
-      grid-area: right;
-    }
-    .spacer {
-      display: none;
     }
   }
 </style>

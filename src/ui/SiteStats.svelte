@@ -76,34 +76,11 @@
 
 <style>
   .stats {
-    position: fixed;
     left: calc(160px + var(--outline-w, 0px));
     right: 280px;
-    bottom: 30px;
-    display: flex;
-    justify-content: center;
-    z-index: 10;
-    pointer-events: none;
   }
   .box {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
     align-items: baseline;
-    gap: 2px 0;
-    padding: 6px 12px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 13px;
-    letter-spacing: normal;
-    text-transform: none;
-    color: var(--muted);
-    text-align: center;
-  }
-  .dot {
-    margin: 0 8px;
-    color: var(--faint);
   }
   .warn {
     pointer-events: auto;
@@ -124,16 +101,6 @@
     .stats {
       left: var(--gutter);
       right: var(--gutter);
-      bottom: auto;
-      top: calc(var(--bar-h) + 2px);
-      justify-content: flex-start;
-    }
-    .box {
-      justify-content: flex-start;
-      column-gap: 14px;
-    }
-    .dot {
-      display: none;
     }
   }
 </style>

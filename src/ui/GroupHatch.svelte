@@ -70,27 +70,12 @@
 </div>
 
 <style>
-  .sub {
-    margin-top: 20px;
-  }
   .sub-title {
-    margin: 0 0 6px;
-    display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
   }
   .line {
     margin: 0 0 4px;
     color: var(--muted);
     white-space: pre-line;
-  }
-  .value {
-    color: var(--text);
-  }
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
 </style>

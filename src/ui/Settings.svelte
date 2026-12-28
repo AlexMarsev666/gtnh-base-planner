@@ -310,25 +310,7 @@
 
 <style>
   .drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
     width: 300px;
-    background: var(--bg);
-    border-left: 1px solid var(--line);
-    z-index: 40;
-    overflow-y: auto;
-    padding: 0 var(--gutter) 48px;
-  }
-  .top {
-    height: var(--bar-h);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .title {
-    color: var(--text);
   }
   .add-to-site {
     margin-top: 4px;
@@ -382,24 +364,11 @@
     padding: 0;
   }
 
-  /* Below the top bar, so its buttons stay reachable while the drawer is open. */
-  @media (min-width: 761px) {
-    .drawer {
-      top: var(--bar-h);
-      z-index: 28;
-    }
-  }
   @media (max-width: 640px) {
     .drawer {
-      top: auto;
-      left: 0;
       width: auto;
-      max-height: 62vh;
-      border-left: 0;
-      border-top: 1px solid var(--line);
     }
     .top {
-      height: 48px;
       position: sticky;
       top: 0;
       background: var(--bg);

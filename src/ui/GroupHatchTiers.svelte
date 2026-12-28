@@ -87,20 +87,6 @@
 {/if}
 
 <style>
-  .sub {
-    margin-top: 20px;
-  }
-  .sub-title {
-    margin: 0 0 6px;
-  }
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .hint {
-    margin: 8px 0 0;
-  }
   .list {
     max-height: 220px;
     overflow-y: auto;

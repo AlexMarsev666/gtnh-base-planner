@@ -79,32 +79,6 @@
 </div>
 
 <style>
-  .value {
-    color: var(--text);
-  }
-  .sub {
-    margin-top: 20px;
-  }
-  .sub-title {
-    margin: 0 0 6px;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 30px;
-  }
-  .pair {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .pair > span {
-    white-space: nowrap;
-  }
   .placement {
     display: flex;
     flex-direction: column;
@@ -121,8 +95,5 @@
   }
   .axis-z {
     color: var(--axis-z);
-  }
-  .hint {
-    margin: 8px 0 0;
   }
 </style>

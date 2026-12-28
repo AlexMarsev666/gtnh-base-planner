@@ -111,17 +111,7 @@
 {/if}
 
 <style>
-  .sub {
-    margin-top: 20px;
-  }
-  .value {
-    color: var(--text);
-  }
-  .sub-title {
-    margin: 0 0 6px;
-  }
-  .blocks,
-  .rows {
+  .blocks {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -141,8 +131,5 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-  }
-  .hint {
-    margin: 8px 0 0;
   }
 </style>

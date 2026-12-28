@@ -1,7 +1,21 @@
 import type { PlanState } from '../model/plan/types';
 import { MAX_PLAN_JSON_BYTES } from './binary';
 import { keepBackup } from './backups';
+import {
+  browserStorage,
+  browserWindow,
+  clearHashParams,
+  downloadText,
+  hashParam,
+  hashUrl,
+  hasHashParam,
+  type LocationLike,
+  type StorageLike,
+  type WindowLike,
+} from './browser';
 import { PlanFormatError, encodePlan, decodePlan, validatePlanState } from './codec';
+
+export type { LocationLike, StorageLike, WindowLike } from './browser';
 
 /**
  * UNIT 5 — Persistence.
@@ -20,27 +34,6 @@ import { PlanFormatError, encodePlan, decodePlan, validatePlanState } from './co
 export const STORAGE_KEY = 'gtnh-planner:v1';
 export const BACKUP_PREFIX = `${STORAGE_KEY}:backup-`;
 export const HASH_PARAM = 'p';
-
-export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
-export type LocationLike = Pick<Location, 'hash' | 'pathname' | 'search' | 'href'>;
-export interface WindowLike {
-  location: LocationLike;
-  history: Pick<History, 'replaceState' | 'state'>;
-}
-
-function browserStorage(): StorageLike | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    // Access can throw (blocked site data, sandboxed iframes).
-    return null;
-  }
-}
-
-function browserWindow(): WindowLike | null {
-  const g = globalThis as { location?: LocationLike; history?: WindowLike['history'] };
-  return g.location && g.history ? { location: g.location, history: g.history } : null;
-}
 
 // ---------------------------------------------------------------------------------------------
 // localStorage
@@ -108,17 +101,9 @@ export function saveStoredPlan(state: PlanState, storage: StorageLike | null = b
 // URL hash
 // ---------------------------------------------------------------------------------------------
 
-function hashParts(hash: string): string[] {
-  const body = hash.startsWith('#') ? hash.slice(1) : hash;
-  return body === '' ? [] : body.split('&');
-}
-
 /** Returns the raw `p=` value from a hash, or null. */
 export function hashPlanParam(hash: string): string | null {
-  for (const part of hashParts(hash)) {
-    if (part.startsWith(`${HASH_PARAM}=`)) return part.slice(HASH_PARAM.length + 1);
-  }
-  return null;
+  return hashParam(hash, HASH_PARAM);
 }
 
 /**
@@ -133,7 +118,7 @@ export async function readHashPlan(
   if (!loc) return null;
   const value = hashPlanParam(loc.hash);
   if (value === null) {
-    if (hashParts(loc.hash).some((p) => p.startsWith('plan='))) {
+    if (hasHashParam(loc.hash, 'plan')) {
       throw new PlanFormatError(
         'This link was made by an older version of the planner and cannot be opened.',
       );
@@ -145,14 +130,7 @@ export async function readHashPlan(
 
 /** Removes the plan (and legacy `plan=`) from the hash without adding a history entry. */
 export function clearHash(win: WindowLike | null = browserWindow()): void {
-  if (!win) return;
-  const { location, history } = win;
-  if (location.hash === '') return;
-  const rest = hashParts(location.hash).filter(
-    (p) => !p.startsWith(`${HASH_PARAM}=`) && !p.startsWith('plan='),
-  );
-  const url = location.pathname + location.search + (rest.length ? `#${rest.join('&')}` : '');
-  history.replaceState(history.state, '', url);
+  clearHashParams(win, [HASH_PARAM, 'plan']);
 }
 
 /** Full share URL for a plan: the current page (without hash) plus `#p=<encoded>`. */
@@ -160,8 +138,7 @@ export async function planHashUrl(
   state: PlanState,
   href: string = browserWindow()?.location.href ?? '',
 ): Promise<string> {
-  const base = href.split('#')[0] ?? '';
-  return `${base}#${HASH_PARAM}=${await encodePlan(state)}`;
+  return hashUrl(href, HASH_PARAM, await encodePlan(state));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -194,14 +171,5 @@ export async function readPlanFile(file: Blob): Promise<PlanState> {
 
 /** Starts a browser download of the plan as pretty JSON. */
 export function downloadPlanJson(state: PlanState, fileName: string = JSON_FILE_NAME): void {
-  const blob = new Blob([planToJson(state)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.rel = 'noopener';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadText(planToJson(state), fileName);
 }

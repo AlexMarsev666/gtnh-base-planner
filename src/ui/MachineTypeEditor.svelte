@@ -112,25 +112,12 @@
     margin-top: 4px;
   }
   .row {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    min-height: 30px;
-  }
-  .value {
-    color: var(--text);
   }
   .search {
     width: 100%;
     text-align: left;
     margin: 4px 0;
-  }
-  .list,
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
   .list {
     max-height: 180px;
@@ -140,8 +127,5 @@
     color: var(--text);
     border-left: 2px solid var(--pick);
     padding-left: 8px;
-  }
-  .hint {
-    margin: 8px 0 0;
   }
 </style>

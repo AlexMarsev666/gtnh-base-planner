@@ -194,24 +194,6 @@
 <GroupHatchTiers {group} {placed} />
 
 <style>
-  .value {
-    color: var(--text);
-  }
-  .sub {
-    margin-top: 20px;
-  }
-  .sub-title {
-    margin: 0 0 6px;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 30px;
-  }
   .row.wrap {
     flex-wrap: wrap;
     row-gap: 6px;
@@ -231,10 +213,5 @@
   }
   .opts {
     margin-top: 6px;
-  }
-  .rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
 </style>

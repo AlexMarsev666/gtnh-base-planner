@@ -1,4 +1,4 @@
-import type { StorageLike } from './persist';
+import type { StorageLike } from './browser';
 
 /**
  * Backup copies of unreadable stored data, kept under `<storage key>:backup-<ms>`. Shared by plan and
