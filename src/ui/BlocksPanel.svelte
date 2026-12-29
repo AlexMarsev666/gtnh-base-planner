@@ -1,6 +1,14 @@
 <script lang="ts">
   import { t } from '../i18n/en';
-  import { matchesQuery, progress, requiredBlocks, sortBom, tickedLast, type BomTiers } from '../model/bom';
+  import {
+    matchesQuery,
+    progress,
+    requiredBlocks,
+    sortBom,
+    tickedLast,
+    type BomTiers,
+    type IoRow,
+  } from '../model/bom';
   import type { PlanState } from '../model/plan/types';
   import type { SceneModel } from '../model/render/types';
   import { checked, clearChecked, cycleSort, sortMode, toggleChecked } from '../state/checklist';
@@ -41,9 +49,10 @@
       $checked,
     ),
   );
+  const ioName = (row: IoRow) => row.label ?? t.bom.ioClass[row.io];
   const ioRows = $derived(
     tickedLast(
-      bom.io.filter((r) => matchesQuery(t.bom.ioClass[r.io], query)),
+      bom.io.filter((r) => matchesQuery(`${t.bom.ioClass[r.io]} ${r.label ?? ''}`, query)),
       $checked,
     ),
   );
@@ -125,7 +134,7 @@
         {#if ioRows.length}
           <ul class="rows">
             {#each ioRows as row (row.key)}
-              {@const name = t.bom.ioClass[row.io]}
+              {@const name = ioName(row)}
               <li>
                 <label class="row io" class:done={$checked.has(row.key)} data-testid="bom-row">
                   <input

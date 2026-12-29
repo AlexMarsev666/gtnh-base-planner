@@ -24,7 +24,17 @@
       return out;
     }
     if (s.pipeBlocks) out.push(t.pipeLength(s.pipeBlocks));
-    if (s.cableBlocks) out.push(t.cableLength(s.cableBlocks));
+    if (s.cableBlocks) {
+      const byType = new Map<string, number>();
+      for (const n of build.nets)
+        if (n.kind === 'power' && n.route?.length)
+          byType.set(
+            $site.resources[n.resource]?.name ?? n.resource,
+            (byType.get($site.resources[n.resource]?.name ?? n.resource) ?? 0) + n.route.length,
+          );
+      if (byType.size) for (const [name, blocks] of byType) out.push(t.site.cableType(name, blocks));
+      else out.push(t.cableLength(s.cableBlocks));
+    }
     if (s.terminals) out.push(t.site.connected(s.connected, s.terminals));
     return out;
   });

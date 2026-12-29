@@ -48,11 +48,13 @@ export interface BomTiers {
 /** What a pipe or cable network carries. */
 export type IoClass = 'item' | 'fluid' | 'steam' | 'energy';
 
-/** One line of the IO list: blocks of pipe or cable of one class. */
+/** One line of the IO list: blocks of pipe or cable of one class (energy cables split by type). */
 export interface IoRow {
   key: string;
   io: IoClass;
   count: number;
+  /** Cable type of an energy row when the nets name it (for example `HV Cable`). */
+  label?: string;
 }
 
 export interface Bom {
@@ -227,16 +229,29 @@ export function requiredBlocks(
   );
   const blocks: BomRow[] = sorted.map(({ kind: _kind, ...row }) => row);
 
-  const lengths = new Map<IoClass, number>();
+  // Energy cables are split by their type (the net's label: HV Cable, MV Cable, ...); pipes stay by class,
+  // since a pipe's resource names what it carries, not the pipe itself.
+  const lengths = new Map<string, IoRow>();
   for (const net of scene.pipes ?? []) {
     const cls = ioClass(net.kind);
-    if (cls) lengths.set(cls, (lengths.get(cls) ?? 0) + net.length);
+    if (!cls) continue;
+    const label = cls === 'energy' && net.label ? net.label : undefined;
+    const id = label ? `${cls}\u0000${label}` : cls;
+    const row = lengths.get(id);
+    if (row) row.count += net.length;
+    else
+      lengths.set(id, {
+        key: label ? `io:${cls}:${label}` : `io:${cls}`,
+        io: cls,
+        ...(label ? { label } : {}),
+        count: net.length,
+      });
   }
-  const io: IoRow[] = IO_ORDER.filter((c) => (lengths.get(c) ?? 0) > 0).map((c) => ({
-    key: `io:${c}`,
-    io: c,
-    count: lengths.get(c)!,
-  }));
+  const io: IoRow[] = IO_ORDER.flatMap((c) => {
+    const rows = [...lengths.values()].filter((r) => r.io === c);
+    if (c === 'energy') rows.sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
+    return rows.filter((r) => r.count > 0);
+  });
 
   return { blocks, io, totalBlocks: blocks.reduce((n, r) => n + r.count, 0) };
 }

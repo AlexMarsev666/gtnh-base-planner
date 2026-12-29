@@ -124,6 +124,7 @@ export function buildSiteScene(
       kind: netKind(n.kind),
       id: n.id,
       color: resourceOf(n.resource).color,
+      label: resourceOf(n.resource).name,
       paths: r.paths,
       length: r.length,
       connected: r.connected,

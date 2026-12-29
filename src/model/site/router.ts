@@ -389,12 +389,27 @@ export function routeNets(input: RouterInput): RouteResult[] {
     st.terms.map((t) => ({
       net,
       share: t.spec.share,
+      owner: t.spec.cell.join(),
       cells: [...t.cells].filter((c) => c >= 0 && g.open[c] === 1 && g.occ[c] === FREE),
     })),
   );
+  // A single-block machine keeps all its hatches on one block, so several terminals share `owner` and its
+  // free sides. One with no spare side must not lose a side to a neighbour that has others: for example an
+  // edge full of five-flow machines next to a three-flow machine, where the latter could take any other side.
+  const owners = new Map<string, { terminals: number; cells: Set<number> }>();
+  for (const c of claimers) {
+    const entry = owners.get(c.owner) ?? { terminals: 0, cells: new Set<number>() };
+    entry.terminals++;
+    for (const cell of c.cells) entry.cells.add(cell);
+    owners.set(c.owner, entry);
+  }
+  const spare = (owner: string): number => {
+    const o = owners.get(owner)!;
+    return o.cells.size - o.terminals;
+  };
   claimers
     .map((c, i) => ({ ...c, i }))
-    .sort((a, b) => a.cells.length - b.cells.length || a.i - b.i)
+    .sort((a, b) => a.cells.length - b.cells.length || spare(a.owner) - spare(b.owner) || a.i - b.i)
     .forEach(({ net, share, cells: options }) => {
       const joins = (cell: number) => share !== undefined && g.shared.get(cell)?.hatch === share;
       const c = options.find((cell) => g.claim[cell] === 0 || g.claim[cell] === net + 1 || joins(cell));

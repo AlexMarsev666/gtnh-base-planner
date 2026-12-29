@@ -19,6 +19,8 @@ export interface RouteNet {
   /** Site view: net id (hatches with the same `net` get stubs to it), colour and faded look. */
   id?: number;
   color?: string;
+  /** Site view: resource name; for power nets this is the cable type (for example `HV Cable`). */
+  label?: string;
   dim?: boolean;
   /** Site view: directed steps between neighbouring cells, for flow arrows. */
   flows?: [Vec3, Vec3][];

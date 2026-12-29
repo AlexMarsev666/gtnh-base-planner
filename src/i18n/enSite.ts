@@ -132,6 +132,7 @@ export const site = {
   netIsolate: 'Highlight only this',
   netIsolateHint: 'Fade every other pipe and cable.',
   pipesWait: 'Pipes follow when you pause',
+  cableType: (name: string, blocks: number) => `${name}: ${blocks} blocks`,
   hint: {
     title: 'Move the group',
     titlePort: 'Move the port',

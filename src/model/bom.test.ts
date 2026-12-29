@@ -26,8 +26,8 @@ function scene(units: Unit[], hatches: HatchPlacement[] = [], pipes: RouteNet[] 
   return buildSceneModel(coke, units, hatches, stats, pipes, DEFAULT_HATCH_COLORS);
 }
 
-function net(kind: HatchKind, length: number): RouteNet {
-  return { kind, paths: [], length, connected: 1, total: 1 };
+function net(kind: HatchKind, length: number, label?: string): RouteNet {
+  return { kind, paths: [], length, connected: 1, total: 1, ...(label ? { label } : {}) };
 }
 
 const oven = (id: number, x: number): Unit => ({ id, origin: [x, 0, 0], rotation: 0 });
@@ -119,6 +119,24 @@ describe('requiredBlocks', () => {
     ]);
     // Pipes are not blocks of the build.
     expect(bom.totalBlocks).toBe(26);
+  });
+
+  it('splits energy cables by type, but keeps pipes by class', () => {
+    const pipes = [
+      net('itemIn', 5, 'Oxygen Cell'),
+      net('energy', 4, 'HV Cable'),
+      net('energy', 3, 'MV Cable'),
+      net('energy', 2, 'HV Cable'),
+      net('fluidIn', 1, 'Water'),
+    ];
+    const bom = requiredBlocks(scene([oven(1, 0)], [], pipes));
+    expect(bom.io.map((r) => [r.io, r.label, r.count, r.key])).toEqual([
+      ['item', undefined, 5, 'io:item'],
+      ['fluid', undefined, 1, 'io:fluid'],
+      ['energy', 'HV Cable', 6, 'io:energy:HV Cable'],
+      ['energy', 'MV Cable', 3, 'io:energy:MV Cable'],
+    ]);
+    expect(progress(bom, new Set(['io:energy:HV Cable']))).toEqual({ done: 6, total: 41 });
   });
 
   it('counts a ticked row as all of its blocks in progress', () => {
