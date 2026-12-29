@@ -118,7 +118,8 @@ The planner checks layout rules for the transcribed structure only. It is not a 
    walls save); ARRANGE keeps the corridor between groups. A
    result is kept only if it beats the current layout (fewer problems, then more connected, then fewer pipe
    blocks less the blocks shared walls save, then a smaller footprint); when nothing does, nothing changes and the notice says so. The search is repeatable: its work is counted in
-   iterations that grow with the size of the template, not in time, and its random numbers come from the
+   iterations based on the template size. The optimizer reduces full routing passes as the number of groups
+   and links grows. Its random numbers come from the
    template's seed, so the same template and seed give the same result. Only a safety limit of a minute can cut it
    short ("stopped at the time limit"). While Arrange, Neat or Optimize runs a progress bar names the phase and
    Cancel stops it: the template and its undo history stay as they were. Editing the template meanwhile stops it

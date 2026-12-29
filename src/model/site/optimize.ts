@@ -183,13 +183,18 @@ export function optimizeSite(
 
     const seeds = Math.max(1, opts.seeds ?? DEFAULT_SEEDS);
     const exploreSteps = opts.iterations ?? exploreIterations(site.groups.length, site.links.length);
+    const runs = Math.max(1, opts.refineRuns ?? DEFAULT_REFINE_RUNS);
+    // Dense networks make each full routing expensive even with few machines.
+    const routingBudget = Math.max(8, Math.floor(1200 / Math.max(1, site.groups.length + site.links.length)));
     const steps =
       opts.refineSteps ??
-      refineStepsFor(
-        site.groups.length,
-        site.groups.reduce((n, g) => n + g.count, 0),
+      Math.min(
+        refineStepsFor(
+          site.groups.length,
+          site.groups.reduce((n, g) => n + g.count, 0),
+        ),
+        Math.max(1, Math.floor((routingBudget - seeds) / runs)),
       );
-    const runs = Math.max(1, opts.refineRuns ?? DEFAULT_REFINE_RUNS);
     // Progress in estimate proposals; routings weigh more. Work that is skipped still counts as done.
     const total = ROUTE_WEIGHT * (1 + seeds + (steps > 0 ? runs * steps : 0)) + seeds * exploreSteps;
     let done = 0;

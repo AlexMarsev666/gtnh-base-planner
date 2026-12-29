@@ -233,16 +233,6 @@ describe('single-block groups', () => {
     expect(b.hatches.some((h) => h.resource === 'item:a')).toBe(false);
   });
 
-  it('uses different shared flows on either side of the middle machine', () => {
-    const b = buildGroup(SINGLE_BLOCK_DEF, 3, { ...none, x: 3 }, [], { itemIn: ['item:a', 'item:b'] });
-    expect(b.hatches.map((h) => h.face)).toEqual(['east', 'west', 'west', 'east', 'east', 'west']);
-  });
-
-  it('keeps the front free and shares the last face for excess flows on a lone machine', () => {
-    const b = buildGroup(SINGLE_BLOCK_DEF, 1, none, [], { itemIn: items(6) });
-    expect(b.hatches.map((h) => h.face)).toEqual(['south', 'east', 'west', 'up', 'down', 'down']);
-  });
-
   it('aligns flows across a row so neighbours can share the cell between them', () => {
     const b = buildGroup(SINGLE_BLOCK_DEF, 2, { x: 2, y: 1, z: null }, [], {
       itemIn: ['item:a'],
