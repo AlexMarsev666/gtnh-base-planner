@@ -1,9 +1,31 @@
 <script lang="ts">
+  import { site, sitePipes, siteCables } from '../state/site';
+  import { siteBuildInView, siteBusy } from './sitePipeline';
+  import { layers } from '../i18n/layers';
+  let building = $state(false);
+  const ready = $derived(
+    $siteBuildInView.of === $site &&
+      !$siteBuildInView.pending &&
+      !$siteBusy &&
+      $sitePipes &&
+      $siteCables &&
+      $siteBuildInView.build,
+  );
+
   import { t } from '../i18n/en';
-  import { matchesQuery, progress, requiredBlocks, sortBom, tickedLast, type BomTiers } from '../model/bom';
+  import { matchesQuery, requiredBlocks, sortBom, tickedLast, type BomTiers, type IoRow } from '../model/bom';
   import type { PlanState } from '../model/plan/types';
   import type { SceneModel } from '../model/render/types';
-  import { checked, clearChecked, cycleSort, sortMode, toggleChecked } from '../state/checklist';
+  import { checked as legacy, cycleSort, sortMode } from '../state/checklist';
+  import {
+    gathered,
+    siteProject,
+    machineProject,
+    migrated,
+    finishMigration,
+    storageFailed,
+  } from '../state/projects';
+  import { materials as l } from '../i18n/materials';
   import { blockIconFaces } from './catalogView';
   import { blockIcon } from './icons';
   import { planBom } from './pipeline';
@@ -28,7 +50,15 @@
       $sortMode,
     ),
   );
-  const done = $derived(progress(bom, $checked));
+  const project = $derived(tiers ? machineProject : siteProject);
+  const done = $derived(gathered(bom, $project.counts));
+  const old = $derived([...bom.blocks, ...bom.io].filter((r) => $legacy.has(r.key)));
+  function transfer() {
+    project.change({
+      counts: { ...Object.fromEntries(old.map((r) => [r.key, r.count])), ...$project.counts },
+    });
+    finishMigration();
+  }
   const hasAnything = $derived(bom.blocks.length > 0);
 
   let query = $state('');
@@ -38,13 +68,14 @@
   const blockRows = $derived(
     tickedLast(
       bom.blocks.filter((r) => matchesQuery(tierName(r), query)),
-      $checked,
+      done.checked,
     ),
   );
+  const ioName = (row: IoRow) => row.label ?? t.bom.ioClass[row.io];
   const ioRows = $derived(
     tickedLast(
-      bom.io.filter((r) => matchesQuery(t.bom.ioClass[r.io], query)),
-      $checked,
+      bom.io.filter((r) => matchesQuery(`${t.bom.ioClass[r.io]} ${r.label ?? ''}`, query)),
+      done.checked,
     ),
   );
   const searching = $derived(query.trim() !== '');
@@ -56,6 +87,16 @@
     <button class="link" onclick={onclose}>{t.close}</button>
   </div>
 
+  {#if !tiers && hasAnything}
+    <button class="btn" data-testid="build-layers" disabled={!ready} onclick={() => (building = true)}
+      >{layers.title}</button
+    >
+    {#if !ready}<p class="hint">{t.site.fullBuild}</p>{:else if building}
+      {#await import('./BuildLayers.svelte') then mod}
+        <mod.default build={ready} close={() => (building = false)} />
+      {/await}
+    {/if}
+  {/if}
   {#if hasAnything}
     <div class="controls">
       <button
@@ -69,8 +110,19 @@
         >{done.done}/{done.total}</span
       >
     </div>
-    {#if $checked.size}
-      <button class="link clear" data-testid="bom-clear" onclick={clearChecked}>{t.bom.clear}</button>
+    {#if $storageFailed}<p class="hint">{l.storage}</p>{/if}
+    {#if !$migrated && old.length}
+      <details>
+        <summary>{l.legacy}</summary>
+        {#each old as r}<div>{'io' in r ? ioName(r) : r.label} × {r.count}</div>{/each}
+        <button class="link" onclick={transfer}>{l.transfer}</button>
+        <button class="link" onclick={finishMigration}>{l.skip}</button>
+      </details>
+    {/if}
+    {#if Object.keys($project.counts).length}
+      <button class="link clear" data-testid="bom-clear" onclick={() => project.change({ counts: {} })}
+        >{t.bom.clear}</button
+      >
     {/if}
     <input
       class="field search"
@@ -94,13 +146,13 @@
           {#each blockRows as row (row.key)}
             {@const name = tierName(row)}
             <li>
-              <label class="row" class:done={$checked.has(row.key)} data-testid="bom-row">
+              <label class="row" class:done={done.checked.has(row.key)} data-testid="bom-row">
                 <input
                   type="checkbox"
                   aria-label={t.bom.tick(name)}
                   data-testid="bom-check"
-                  checked={$checked.has(row.key)}
-                  onchange={() => toggleChecked(row.key)}
+                  checked={done.checked.has(row.key)}
+                  onchange={() => project.quantity(row.key, done.checked.has(row.key) ? 0 : row.count)}
                 />
                 <canvas
                   class="cube"
@@ -113,6 +165,18 @@
                 <span class="count">{row.count}</span>
                 <span class="name">{name}</span>
               </label>
+              <div class="quantity">
+                <input
+                  class="field"
+                  aria-label={l.gathered(name)}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={$project.counts[row.key] ?? 0}
+                  onchange={(e) => project.quantity(row.key, e.currentTarget.valueAsNumber)}
+                />
+                / {row.count} · {l.remaining(Math.max(0, row.count - ($project.counts[row.key] ?? 0)))}
+              </div>
             </li>
           {/each}
         </ul>
@@ -125,19 +189,31 @@
         {#if ioRows.length}
           <ul class="rows">
             {#each ioRows as row (row.key)}
-              {@const name = t.bom.ioClass[row.io]}
+              {@const name = ioName(row)}
               <li>
-                <label class="row io" class:done={$checked.has(row.key)} data-testid="bom-row">
+                <label class="row io" class:done={done.checked.has(row.key)} data-testid="bom-row">
                   <input
                     type="checkbox"
                     aria-label={t.bom.tick(name)}
                     data-testid="bom-check"
-                    checked={$checked.has(row.key)}
-                    onchange={() => toggleChecked(row.key)}
+                    checked={done.checked.has(row.key)}
+                    onchange={() => project.quantity(row.key, done.checked.has(row.key) ? 0 : row.count)}
                   />
                   <span class="count">{row.count}</span>
                   <span class="name">{name}</span>
                 </label>
+                <div class="quantity">
+                  <input
+                    class="field"
+                    aria-label={l.gathered(name)}
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={$project.counts[row.key] ?? 0}
+                    onchange={(e) => project.quantity(row.key, e.currentTarget.valueAsNumber)}
+                  />
+                  / {row.count} · {l.remaining(Math.max(0, row.count - ($project.counts[row.key] ?? 0)))}
+                </div>
               </li>
             {/each}
           </ul>
@@ -152,6 +228,19 @@
 </aside>
 
 <style>
+  .quantity {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0 8px 24px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .quantity input {
+    width: 72px;
+    min-width: 0;
+    padding: 3px 6px;
+  }
   .drawer {
     width: 300px;
   }

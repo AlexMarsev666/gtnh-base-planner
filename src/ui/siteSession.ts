@@ -1,3 +1,4 @@
+import { siteProject } from '../state/projects';
 import { get, writable } from 'svelte/store';
 import { t } from '../i18n/en';
 import type { SiteState } from '../model/site/types';
@@ -39,8 +40,10 @@ function tellReplaced(n: number, kept = false): void {
 
 function saveSiteNow(s: SiteState): void {
   if (isHeld('site')) return;
-  if (saveStoredSite(s)) saveWarned = false;
-  else if (!saveWarned) {
+  if (saveStoredSite(s)) {
+    siteProject.commit();
+    saveWarned = false;
+  } else if (!saveWarned) {
     saveWarned = true;
     notify(t.saveFailed, 8000);
   }
@@ -104,7 +107,8 @@ export async function openHashSite(stored: SiteState | null): Promise<void> {
   const empty = !stored || stored.groups.length === 0;
   if (empty || sitesEqual(shared, stored!)) {
     releaseIfBackedUp('site');
-    replaceSite(shared);
+    if (empty) replaceSite(shared);
+    else site.set(shared);
     // Autosave has not started yet and skips this value, so the shared site is written here.
     saveSiteNow(shared);
     // Still held: the link is the only copy of this template outside memory, so a reload must find it.

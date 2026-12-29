@@ -117,6 +117,7 @@ const REBALANCE_PASSES = 3;
 
 /** The per-group choices `buildGroup` honours besides the machine and the demand. */
 export interface GroupOptions {
+  frozen?: Unit[];
   /** Where each resource's hatch goes (`SiteGroup.assign`). */
   assign?: Readonly<Record<string, HatchAssign>>;
   wallshare?: WallshareMode;
@@ -225,10 +226,14 @@ export function layoutGroup(
     return { single: buildSingleBlocks(def, count, limits, demand, opts.assign) };
   }
   const packed = packUnits(def, count, limits, opts.wallshare);
+  if (opts.frozen) {
+    if (packed.placed !== opts.frozen.length) throw Error('Incompatible locked layout');
+    packed.units = opts.frozen.map((u) => ({ ...u }));
+  }
   const deps = {
     placeHatches: placerFor(below),
     layoutCandidates: (d: MultiblockDef, n: number, l: PlanLimits) =>
-      layoutCandidates(d, n, l, opts.wallshare),
+      opts.frozen ? [] : layoutCandidates(d, n, l, opts.wallshare),
   };
   const unitIds = packed.units.map((u) => u.id).sort((a, b) => a - b);
   const wanted = groupRequests(def, base, demand, opts.assign, unitIds, count);

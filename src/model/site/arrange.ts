@@ -217,6 +217,75 @@ export function arrangeSite(
   // Centre the chain along X when there is room, so the pipes to both edges' ports stay short.
   const shift = Math.max(0, Math.floor((w - neededW) / 2));
   if (shift > 0) for (const g of out) g.origin = [g.origin[0] + shift, g.origin[1]];
+  if (site.groups.some((g) => g.lock)) {
+    // Reserve fixed volumes first, then try the flow position and edges of occupied volumes.
+    const boxes: { x: number; z: number; y: number; right: number; end: number; top: number }[] = [];
+    const box = (i: number, g: SiteGroup) => {
+      const [x, z] = g.origin,
+        [a, b] = foot(i, g.rotation),
+        y = g.elevation ?? 0;
+      return {
+        x,
+        z,
+        y,
+        right: x + a,
+        end: z + b,
+        top: y + (g.lock?.size[1] ?? opts.floors?.heightOf(g.id) ?? Infinity),
+      };
+    };
+    const fail = () => ({
+      groups: site.groups,
+      fits: false,
+      needed: [Math.max(neededW, w + 1), Math.max(neededD, d)] as [number, number],
+      floors: floor + 1,
+    });
+    for (const [i, g] of site.groups.entries())
+      if (g.lock) {
+        out[i] = g;
+        const b = box(i, g);
+        if (b.x < 0 || b.z < 0 || b.right > w || b.end > d) return fail();
+        boxes.push(b);
+      }
+    for (const [i, g] of out.entries()) {
+      if (g.lock) continue;
+      throwIfAborted(opts.signal);
+      let found = false;
+      search: for (const rotation of [g.rotation, ((g.rotation + 1) % 4) as Rotation]) {
+        const [a, b] = foot(i, rotation);
+        const xs = new Set([g.origin[0], edge, ...boxes.flatMap((p) => [p.right + gap, p.x - a - gap])]);
+        const zs = new Set([g.origin[1], side, ...boxes.flatMap((p) => [p.end + gap, p.z - b - gap])]);
+        for (const x of xs)
+          for (const z of zs) {
+            if (x < edge || z < side || x + a > w - edge || z + b > d - side) continue;
+            const candidate = { ...g, origin: [x, z] as [number, number], rotation };
+            const v = box(i, candidate);
+            if (
+              boxes.some(
+                (p) =>
+                  v.y < p.top &&
+                  v.top > p.y &&
+                  x < p.right + gap &&
+                  x + a + gap > p.x &&
+                  z < p.end + gap &&
+                  z + b + gap > p.z,
+              )
+            )
+              continue;
+            out[i] = candidate;
+            boxes.push(v);
+            found = true;
+            break search;
+          }
+      }
+      if (!found) return fail();
+    }
+    return {
+      groups: out,
+      fits: true,
+      needed: [Math.max(...boxes.map((p) => p.right)), Math.max(...boxes.map((p) => p.end))],
+      floors: floor + 1,
+    };
+  }
   return { groups: out, fits: neededW <= w && neededD <= d, needed: [neededW, neededD], floors: floor + 1 };
 }
 

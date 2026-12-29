@@ -1,3 +1,4 @@
+import { machineProject } from '../state/projects';
 import { get, writable } from 'svelte/store';
 import { t } from '../i18n/en';
 import type { PlanState } from '../model/plan/types';
@@ -56,7 +57,8 @@ function safeClearHash(): void {
   }
 }
 
-function applyPlan(next: PlanState): void {
+function applyPlan(next: PlanState, restore = false): void {
+  if (!restore) machineProject.start();
   selectedUnits.set([]);
   plan.set(next);
 }
@@ -74,7 +76,7 @@ export async function initSession(): Promise<void> {
   } catch (err) {
     warnOnce('readStoredPlan', err);
   }
-  if (stored) applyPlan(stored);
+  if (stored) applyPlan(stored, true);
   await openHashPlan(stored);
 }
 
@@ -111,7 +113,7 @@ export async function openHashPlan(stored: PlanState | null): Promise<void> {
   appMode.set('machine');
   if (!stored || samePlan(shared, stored)) {
     releaseIfBackedUp('plan');
-    applyPlan(shared);
+    applyPlan(shared, !!stored);
     // Still held: the link is the only copy of this plan outside memory, so a reload must find it.
     if (!isHeld('plan')) safeClearHash();
   } else {
@@ -145,7 +147,10 @@ export function startAutosave(): () => void {
     try {
       // The share unit returns false when storage is full or blocked.
       if ((saveStoredPlan(latest) as unknown) === false) saveFailed();
-      else saveWarned = false;
+      else {
+        machineProject.commit();
+        saveWarned = false;
+      }
     } catch (err) {
       warnOnce('saveStoredPlan', err);
     }

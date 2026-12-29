@@ -1,4 +1,4 @@
-import { isSingleBlock, singleMachineLook } from '../../data/generic';
+import { groupLabel, isSingleBlock, singleMachineLook } from '../../data/generic';
 import { DEFAULT_HATCH_COLORS, JUNCTION_COLOR } from '../colors';
 import { key, step } from '../geometry';
 import type { BomTiers } from '../bom';
@@ -124,6 +124,7 @@ export function buildSiteScene(
       kind: netKind(n.kind),
       id: n.id,
       color: resourceOf(n.resource).color,
+      label: resourceOf(n.resource).name,
       paths: r.paths,
       length: r.length,
       connected: r.connected,
@@ -144,7 +145,7 @@ export function buildSiteScene(
   const labels: NonNullable<SceneModel['labels']> = [];
   for (const pg of groups) {
     if (!pg.def) continue;
-    const name = pg.group.label ?? pg.def.name;
+    const name = groupLabel(pg.group, pg.def);
     const cx = (pg.min[0] + pg.max[0]) / 2;
     const cz = (pg.min[2] + pg.max[2]) / 2;
     const n = pg.units.length;

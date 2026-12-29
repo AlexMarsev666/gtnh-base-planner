@@ -1,12 +1,12 @@
-import { getSiteDef } from '../data/generic';
+import { groupLabel } from '../data/generic';
 import { t } from '../i18n/en';
 import type { Endpoint, SiteState } from '../model/site/types';
 
-/** Display name of a group: its label, else its machine's name. */
+/** Display name of a group: its label, else its machine's name, with the tier when it has one. */
 export function groupName(site: SiteState, id: string): string {
   const g = site.groups.find((x) => x.id === id);
   if (!g) return id;
-  return g.label ?? getSiteDef(g.multiblockId)?.name ?? g.multiblockId;
+  return groupLabel(g);
 }
 
 export function resName(site: SiteState, key: string): string {

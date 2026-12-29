@@ -1,22 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
+import { expect, test } from '@playwright/test';
+import { capture, collectErrors, startWithCleanPlan } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // Start every test from a clean plan.
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('e2e-cleared')) {
-      localStorage.clear();
-      sessionStorage.setItem('e2e-cleared', '1');
-    }
-  });
+  await startWithCleanPlan(page);
 });
 
 test('top bar, picker, count and settings', async ({ page }) => {
@@ -28,16 +15,16 @@ test('top bar, picker, count and settings', async ({ page }) => {
   await expect(name).toHaveText(/coke oven/i);
   await expect(page.getByTestId('count')).toHaveValue('4');
   await expect(page.getByTestId('settings-toggle')).toHaveText(/settings/i);
-  await page.screenshot({ path: 'e2e/screenshots/ui-desktop.png' });
+  await capture(page, 'ui-desktop.png');
 
   // Picker
   await name.click();
   const picker = page.getByTestId('picker');
   await expect(picker).toBeVisible();
-  await page.screenshot({ path: 'e2e/screenshots/ui-picker.png' });
+  await capture(page, 'ui-picker.png');
   await picker
     .getByTestId('picker-item')
-    .filter({ has: page.getByText('Coke Oven', { exact: true }) })
+    .filter({ has: page.getByText('Coke Oven (Steam)', { exact: true }) })
     .click();
   await expect(picker).toBeHidden();
   await expect(name).toHaveText(/coke oven/i);
@@ -69,7 +56,7 @@ test('top bar, picker, count and settings', async ({ page }) => {
   await expect(page.getByTestId('limit-y')).toHaveValue('1');
   await page.getByTestId('limit-y').fill('');
   await page.getByTestId('limit-y').press('Enter');
-  await page.screenshot({ path: 'e2e/screenshots/ui-settings.png' });
+  await capture(page, 'ui-settings.png');
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 
@@ -89,10 +76,10 @@ test('mobile layout', async ({ page }) => {
   await expect(page.getByTestId('settings-toggle')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
-  await page.screenshot({ path: 'e2e/screenshots/ui-mobile.png' });
+  await capture(page, 'ui-mobile.png');
   await page.getByTestId('settings-toggle').click();
   await expect(page.getByTestId('settings')).toBeVisible();
-  await page.screenshot({ path: 'e2e/screenshots/ui-mobile-settings.png' });
+  await capture(page, 'ui-mobile-settings.png');
   expect(errors).toEqual([]);
 });
 
@@ -131,7 +118,7 @@ test('required blocks checklist', async ({ page }) => {
   const total = Number((await panel.getByTestId('bom-progress').innerText()).match(/\/(\d+)/)![1]);
   await expect(page.getByTestId('stats')).toContainText(`${total} blocks`);
   await expect(panel.getByTestId('bom-io-off')).toBeVisible();
-  await page.screenshot({ path: 'e2e/screenshots/ui-blocks.png' });
+  await capture(page, 'ui-blocks.png');
 
   // The sort button orders rows by amount, most first, then fewest first.
   const amounts = async () =>

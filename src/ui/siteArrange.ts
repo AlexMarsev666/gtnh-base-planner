@@ -1,10 +1,16 @@
+import { materials, diff } from '../model/site/materials';
 import { arrangeOnFloors } from '../import/gtnhplanner';
 import type { createSiteBuilder } from '../model/site/build';
 import { optimizeSite, type LayoutScore } from '../model/site/optimize';
 import type { SiteRouting, SiteState } from '../model/site/types';
 
-/** What optimising changed: the router's numbers for the arrangement it started from, and for the result. */
+import { diagnose, type Diagnosis } from '../model/site/diagnostics';
+/** The original and winning routed builds, summarized for the comparison dialog. */
 export interface Optimized {
+  diagnosis?: Diagnosis;
+  initial?: Diagnosis;
+  changes?: ReturnType<typeof diff>;
+  moved?: string[];
   /** Whether an annealed layout replaced the arranged one. */
   improved: boolean;
   start: LayoutScore;
@@ -72,16 +78,36 @@ export function arrangeHere(
     signal,
   });
   const out: Arranged = {
-    site: r.site,
+    site: optimize && !r.arranged.fits ? site : r.site,
     fits: r.arranged.fits,
     needed: r.arranged.needed,
     floors: r.arranged.floors,
   };
   if (optimize && r.arranged.fits) {
+    let comparison: Partial<Optimized> = {};
     const o = optimizeSite(r.site, builder, {
       seed: site.seed,
       // The user's layout must be beaten too, else Optimize changes nothing.
       baseline: site,
+      onCompare(a, b) {
+        comparison = {
+          initial: diagnose(a),
+          diagnosis: diagnose(b),
+          changes: diff(materials(a), materials(b)),
+          moved: b.groups
+            .filter((p, i) => {
+              const prev = a.groups[i].group,
+                g = p.group;
+              return (
+                prev.origin.join() !== g.origin.join() ||
+                prev.rotation !== g.rotation ||
+                prev.elevation !== g.elevation ||
+                JSON.stringify(g.limits) !== JSON.stringify(prev.limits)
+              );
+            })
+            .map((p) => p.group.id),
+        };
+      },
       buildOptions: { routing },
       below,
       signal,
@@ -90,6 +116,7 @@ export function arrangeHere(
     out.site = o.site;
     out.optimized = {
       improved: o.improved,
+      ...comparison,
       start: o.start,
       result: o.result,
       reshaped: o.reshaped,

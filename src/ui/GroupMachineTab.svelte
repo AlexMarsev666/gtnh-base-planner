@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef, isSingleBlock } from '../data/generic';
+  import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef, groupLabel, isSingleBlock } from '../data/generic';
   import { t } from '../i18n/en';
   import type { PlacedGroup } from '../model/site/buildTypes';
   import { TIERS } from '../model/core/types';
@@ -30,6 +30,8 @@
   let { group, placed, lines, onreplace }: Props = $props();
 
   const def = $derived(getSiteDef(group.multiblockId));
+  /** The machine's own name with its tier, ignoring a label given to the group. */
+  const machineName = $derived(groupLabel({ ...group, label: undefined }, def));
   const mirrorLocked = $derived(mirrorDisabled(def, !!group.mirror));
   const tiers = $derived(groupTiers(group, def));
   const tierOptions = $derived(
@@ -68,20 +70,23 @@
       class="field text"
       type="text"
       value={group.label ?? ''}
-      placeholder={def?.name ?? ''}
+      placeholder={machineName}
       aria-label={t.site.label}
       data-testid="site-group-label"
       onchange={(e) => patch({ label: e.currentTarget.value.trim() || null })}
     />
   </label>
   <div class="row">
-    <span class="value">{def?.name ?? group.multiblockId}</span>
-    <button class="btn small" aria-expanded={replacing} onclick={() => (replacing = !replacing)}
-      >{t.site.replace}</button
+    <span class="value">{machineName}</span>
+    <button
+      disabled={!!group.lock}
+      class="btn small"
+      aria-expanded={replacing}
+      onclick={() => (replacing = !replacing)}>{t.site.replace}</button
     >
   </div>
-  {#if def && isSingleBlock(def)}<MachineTypeEditor {group} />{/if}
-  {#if replacing}
+  {#if def && isSingleBlock(def) && !group.lock}<MachineTypeEditor {group} />{/if}
+  {#if replacing && !group.lock}
     <div class="row wrap replace">
       <span>{t.site.replaceWith}</span>
       <button class="btn small" onclick={onreplace}>{t.site.replaceCatalog}</button>
@@ -135,26 +140,28 @@
       />
     {/if}
     {#if hasStructure(def)}
-      <ToggleRow
-        on={!!group.mirror}
-        label={t.mirror}
-        title={t.mirrorHint}
-        disabled={mirrorLocked}
-        hint={t.mirrorForbidden}
-        testid="site-group-mirror"
-        ontoggle={() => patch({ mirror: !group.mirror })}
-      />
-      <SelectRow
-        label={t.wallshare}
-        title={t.wallshareHint}
-        value={group.wallshare ?? 'auto'}
-        options={wallshareOptions}
-        testid="site-group-wallshare"
-        onchange={(v) => {
-          const mode = WALLSHARE_MODES.find((m) => m === v);
-          if (mode) patch({ wallshare: mode });
-        }}
-      />
+      {#if !group.lock}
+        <ToggleRow
+          on={!!group.mirror}
+          label={t.mirror}
+          title={t.mirrorHint}
+          disabled={mirrorLocked}
+          hint={t.mirrorForbidden}
+          testid="site-group-mirror"
+          ontoggle={() => patch({ mirror: !group.mirror })}
+        />
+        <SelectRow
+          label={t.wallshare}
+          title={t.wallshareHint}
+          value={group.wallshare ?? 'auto'}
+          options={wallshareOptions}
+          testid="site-group-wallshare"
+          onchange={(v) => {
+            const mode = WALLSHARE_MODES.find((m) => m === v);
+            if (mode) patch({ wallshare: mode });
+          }}
+        />
+      {/if}
       {#if def?.wallshare}
         <ToggleRow
           on={!!group.shareMaintenance}

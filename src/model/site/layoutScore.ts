@@ -1,3 +1,4 @@
+import { groupErrorCount } from './diagnostics';
 import { FLOOR_CLEARANCE } from './arrange';
 import type { SiteBuild } from './buildTypes';
 import type { SiteState } from './types';
@@ -25,11 +26,13 @@ export function scoreBuild(build: SiteBuild): LayoutScore {
   }
   return {
     // Unrouted nets are counted by `unconnected`, terminal by terminal; `problems` are the rest.
-    problems: build.warnings.filter((w) => w.type !== 'unrouted').length,
+    problems:
+      build.warnings.filter((w) => w.type !== 'unrouted' && w.type !== 'powerUnknownTier').length +
+      build.groups.reduce((n, g) => n + groupErrorCount(g), 0),
     unconnected: build.stats.terminals - build.stats.connected,
     blocks: build.stats.pipeBlocks + build.stats.cableBlocks,
     shared: build.stats.sharedBlocks,
-    span: x1 > x0 ? x1 - x0 + (z1 - z0) : 0,
+    span: x1 >= x0 ? x1 - x0 + (z1 - z0) : 0,
   };
 }
 

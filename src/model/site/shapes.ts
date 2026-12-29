@@ -66,7 +66,7 @@ export function groupShapes(
   const order = site.groups
     .filter((g) => {
       const def = getSiteDef(g.multiblockId);
-      return def && !isSingleBlock(def) && g.count >= 2 && !g.limitsLocked;
+      return def && !isSingleBlock(def) && g.count >= 2 && !g.lock && !g.limitsLocked;
     })
     .sort((a, b) => a.count - b.count);
   /** Milliseconds per unit built, over the variants measured so far. */

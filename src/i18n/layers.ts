@@ -1,0 +1,18 @@
+export const layers = {
+  title: 'Build by layer',
+  prev: 'Lower layer',
+  next: 'Higher layer',
+  up: 'Up',
+  down: 'Down',
+  north: 'North ↑ · East →',
+  install: 'Mark layer installed',
+  clear: 'Clear layer marks',
+  toggle: 'Toggle selected block',
+  hint: 'Select a cell or enter X and Z. Arrows mark fronts. + and − show pipes continuing up and down. Green corners mark installed blocks, amber marks need review and red marks indicate conflicts.',
+  empty: 'Empty cell',
+  progress: (n: number, total: number) => n + ' / ' + total + ' installed',
+  review: (n: number) => n + ' changed or removed positions',
+  problems: 'Unresolved problems in this template. Check the inspector before building.',
+  materials: 'Layer materials',
+  zoom: 'Zoom',
+};

@@ -1,3 +1,4 @@
+import { machineProject } from '../state/projects';
 import { coilById } from '../data/coils';
 import { getMultiblock } from '../data/catalog';
 import { effectiveSize } from '../model/resize';
@@ -208,6 +209,7 @@ export function selectMultiblock(id: string): void {
 
 /** Reset to the default plan of the current multiblock. */
 export function resetPlan(): void {
+  machineProject.start();
   selectedUnits.set([]);
   plan.update((p) => defaultPlan(getMultiblock(p.multiblockId) ? p.multiblockId : undefined));
 }

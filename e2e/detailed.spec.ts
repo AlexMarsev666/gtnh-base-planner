@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { capture, collectErrors } from './helpers';
 
 test('texture atlas is served and decodes', async ({ page, request }) => {
   const res = await request.get('textures/atlas.png');
@@ -15,18 +16,14 @@ test('texture atlas is served and decodes', async ({ page, request }) => {
 });
 
 test('DETAILED provider renders textured blocks', async ({ page }) => {
-  const problems: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text());
-  });
-  page.on('pageerror', (e) => problems.push(e.message));
+  const problems = collectErrors(page, { warnings: true });
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.goto('detailed-harness.html');
   await page.waitForFunction(() => window.__detailedHarness?.ready || window.__detailedHarness?.error);
   const state = await page.evaluate(() => window.__detailedHarness);
   expect(state?.error).toBeUndefined();
   expect(state?.meshes).toBeGreaterThan(10);
-  await page.screenshot({ path: 'e2e/screenshots/detailed-harness.png' });
+  await capture(page, 'detailed-harness.png');
   // Canvas is not a single flat colour (textures actually drew).
   const colours = await page.evaluate(() => {
     const canvas = document.getElementById('harness') as HTMLCanvasElement;

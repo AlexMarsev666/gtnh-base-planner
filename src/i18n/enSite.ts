@@ -3,6 +3,14 @@ import type { ResourceKind } from '../model/site/types';
 import { HATCH_KIND_NAMES, WALLSHARE_NAMES, WALLSHARE_REASONS } from './enNames';
 
 export const site = {
+  lock: 'Group protection',
+  free: 'Unlocked',
+  layout: 'Lock placement',
+  built: 'Already built',
+  tiersReset: 'The new layout reset hatch tiers. Review the tiers or undo the change.',
+  lockHint: 'Unlock on the Placement tab before changing protected settings.',
+  fullBuild: 'Enable pipes and cables and wait for routing to finish.',
+  lockFailed: 'Could not save this protected build. Check the template size and machine settings.',
   tooLargeForLink: 'This template is too large for a link. Download the JSON file instead.',
   panel: 'Inspector',
   outline: 'Groups and links',
@@ -132,6 +140,7 @@ export const site = {
   netIsolate: 'Highlight only this',
   netIsolateHint: 'Fade every other pipe and cable.',
   pipesWait: 'Pipes follow when you pause',
+  cableType: (name: string, blocks: number) => `${name}: ${blocks} blocks`,
   hint: {
     title: 'Move the group',
     titlePort: 'Move the port',
@@ -285,7 +294,19 @@ export const site = {
       case 'missing':
         return `${name(w.group)}: no hatch for ${res(w.resource)} on ${w.units} ${w.units === 1 ? 'unit' : 'units'}.`;
       case 'unrouted':
-        return `${res(w.resource)}: ${w.connected} of ${w.total} connected.`;
+        return (
+          `${res(w.resource)}: ${w.connected} of ${w.total} connected.` +
+          (w.reason
+            ? ' ' +
+              {
+                grid: 'Routing grid too large. Try a smaller site or a lower elevation.',
+                nets: 'Too many networks for the router.',
+                budget: 'Search budget reached. Some connections were not checked.',
+                blocked: 'No open face at a connection. Leave space beside the hatch.',
+                path: 'No path found. Check corridors or allow deeper trenches.',
+              }[w.reason]
+            : '')
+        );
       case 'noport':
         return `No room on the edge for port ${w.port}.`;
       case 'powerTier':

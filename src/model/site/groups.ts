@@ -96,7 +96,9 @@ export function placeGroups(
   }
   const prepared: Prepared[] = site.groups.map((g, index) => {
     const raw = getSiteDef(g.multiblockId);
-    const demand = demands.get(g.id) ?? {};
+    const fixed = g.lock?.fixed;
+    const demand = fixed?.demand ?? demands.get(g.id) ?? {};
+    const useBelow = fixed?.below ?? below;
     const empty: PlacedGroup = {
       group: g,
       index,
@@ -119,7 +121,7 @@ export function placeGroups(
         .sort(([a], [b]) => (a < b ? -1 : 1)),
     );
     const base = g.enabledHatches.filter((k) => !IO_KINDS.includes(k));
-    const toward = towardOf(g);
+    const toward = fixed?.toward ?? towardOf(g);
     // The tiers that set how many resources a bus or input hatch holds (others do not rebuild the group).
     const tier = g.tier ?? DEFAULT_TIER;
     const busTiers = Object.fromEntries(
@@ -136,7 +138,8 @@ export function placeGroups(
       g.limits,
       base,
       demand,
-      below,
+      useBelow,
+      g.lock?.units,
       g.mirror ?? false,
       shaped === turned ? null : g.coil,
       g.wallshare ?? 'auto',
@@ -154,7 +157,8 @@ export function placeGroups(
     let layout = layouts.get(lk);
     if (!layout) {
       try {
-        layout = layoutGroup(def, g.count, g.limits, base, demand, below, {
+        layout = layoutGroup(def, g.count, g.limits, base, demand, useBelow, {
+          frozen: g.lock?.units,
           assign,
           wallshare: g.wallshare,
           tier,
@@ -204,7 +208,7 @@ export function placeGroups(
     }
     // Hatches are only moved when the plain placement has one on a plane the group may share, so groups
     // that merely stand next to each other keep the build they had.
-    const avoid = planes[index];
+    const avoid = g.lock?.fixed?.avoid ?? planes[index];
     if (avoid.length > 0 && !('error' in built)) {
       const plane = new Set(avoid.map((c) => c.join()));
       if (built.hatches.some((h) => plane.has(h.cell.join()))) {
@@ -235,6 +239,21 @@ export function placeGroups(
       ...placeHatch(h, b.size, g.rotation, g.origin, g.elevation),
       unitIds: h.unitIds.map(gid),
     }));
+    if (g.lock?.fixed) {
+      const fixed = g.lock.fixed;
+      hatches.forEach((h, i) => {
+        if (fixed.faces[i]) {
+          if (h.face !== fixed.faces[i]) delete h.fromBelow;
+          h.face = fixed.faces[i];
+        }
+      });
+      const current = demands.get(g.id) ?? {};
+      for (const kind of Object.keys(current) as (keyof Demand)[])
+        for (const resource of current[kind] ?? []) {
+          if (!fixed.demand[kind]?.includes(resource))
+            warnings.push({ type: 'missing', group: g.id, resource, units: g.count });
+        }
+    }
     const rs = rotatedGroupSize(b.size, g.rotation);
     const elevation = g.elevation ?? 0;
     if (b.pack.placed < b.pack.requested)
@@ -263,6 +282,7 @@ export function placeGroups(
       index,
       def: b.def,
       build: b,
+      placement: { toward, avoid, below: g.lock?.fixed?.below ?? below },
       units,
       hatches,
       ...(glass.size > 0 ? { glassValidity } : {}),

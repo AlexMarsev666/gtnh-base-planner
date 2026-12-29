@@ -1,6 +1,6 @@
 import type { Tier } from '../model/core/types';
 import type { MultiblockDef } from '../model/multiblock/types';
-import type { TransformerAmps, TransformerStep } from '../model/site/types';
+import type { SiteGroup, TransformerAmps, TransformerStep } from '../model/site/types';
 import { catalog, getMultiblock } from './catalog';
 import {
   getSingleMachine,
@@ -80,6 +80,22 @@ export function siteDefs(): readonly MultiblockDef[] {
 
 export function isSingleBlock(def: MultiblockDef): boolean {
   return def.id === SINGLE_BLOCK_ID;
+}
+
+/**
+ * A site group's display name: its own label or the multiblock's name, followed by the tier when it has
+ * one: the group's machine tier, else the multiblock's tier, else the imported plan's overclock tier.
+ */
+export function groupLabel(
+  group: SiteGroup,
+  def: MultiblockDef | undefined = getSiteDef(group.multiblockId),
+): string {
+  const base = group.label ?? def?.name ?? group.multiblockId;
+  const raw = group.tier ?? def?.tier ?? group.source?.tier;
+  const tier = raw && raw.toUpperCase() !== 'NONE' ? raw : undefined;
+  if (!tier) return base;
+  const suffix = ` (${tier})`;
+  return base.toLowerCase().endsWith(suffix.toLowerCase()) ? base : base + suffix;
 }
 
 /**

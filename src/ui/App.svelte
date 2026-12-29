@@ -32,6 +32,7 @@
   import Settings from './Settings.svelte';
   import { updateSite, withGroupPatched } from './siteActions';
   import { shiftHeld } from './siteEditing';
+  import OptimizeReview from './OptimizeReview.svelte';
   import SiteBar from './SiteBar.svelte';
   import SiteOutline from './SiteOutline.svelte';
   import { addGroup } from './siteCommands';
@@ -117,6 +118,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'Shift') shiftHeld.set(true);
     if (e.key === 'Escape') {
       if (siteMode) {
@@ -190,6 +192,7 @@
       </div>
     {/if}
 
+    <OptimizeReview />
     <SiteBar
       panelOpen={sitePanelOpen}
       {blocksOpen}

@@ -9,7 +9,7 @@ import { TIERS, type Tier, type Vec3 } from '../model/core/types';
 import { defOfUnit, unitCells } from '../model/geometry';
 import { withHatchZones, zoneOfCell, zoneTakesKind } from '../model/hatches/zones';
 import type { HatchKind, MultiblockDef } from '../model/multiblock/types';
-import type { PlacedGroup, SiteWarning } from '../model/site/buildTypes';
+import type { PlacedGroup } from '../model/site/buildTypes';
 import type { Demand, SiteHatch } from '../model/site/group';
 import {
   TRANSFORMER_AMPS,
@@ -252,18 +252,7 @@ export function unmatchedGroupTiers(
 }
 
 /** Warnings that only inform: a net whose voltage is unknown is not wrong. */
-const INFO_WARNINGS: ReadonlySet<SiteWarning['type']> = new Set(['powerUnknownTier']);
-
-/** The build's warnings split into problems and information (the notes of the groups are information too). */
-export function splitWarnings(warnings: readonly SiteWarning[]): {
-  problems: SiteWarning[];
-  info: SiteWarning[];
-} {
-  return {
-    problems: warnings.filter((w) => !INFO_WARNINGS.has(w.type)),
-    info: warnings.filter((w) => INFO_WARNINGS.has(w.type)),
-  };
-}
+export { splitWarnings } from '../model/site/diagnostics';
 
 /** Choices for a machine tier: Any, the allowed tiers, and a current tier that is not allowed, marked as such. */
 export function tierChoices(

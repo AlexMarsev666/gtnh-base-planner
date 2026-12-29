@@ -7,6 +7,8 @@ import type { SiteBuild } from '../model/site/buildTypes';
 import type { SiteRouting, SiteState } from '../model/site/types';
 import {
   arrange,
+  pendingOptimization,
+  dismissReview,
   arrangeBlockReason,
   freeOrigin,
   neatArrange,
@@ -166,6 +168,43 @@ describe('arrange', () => {
     expect(s.name).not.toBe('arranged');
   });
 
+  it('does not apply a failed preliminary layout or offer Undo during Optimize', async () => {
+    const { s, deps, said } = setup(async (x) => ({ ...arranged(x), fits: false, needed: [9, 7] }));
+    const undo = vi.fn();
+    await arrange(true, { ...deps, undo });
+    expect(undo).not.toHaveBeenCalled();
+    expect(get(deps.sites)).toBe(s);
+    expect(said[0]).toEqual([t.site.needs(9, 7), 8000, 'arrange']);
+  });
+
+  it('requires explicit acceptance for remaining problems and invalidates outdated proposals', async () => {
+    const { s, sites, deps } = setup(async (x) => ({
+      ...arranged(x),
+      optimized: {
+        improved: true,
+        start: {},
+        result: {},
+        reshaped: 0,
+        diagnosis: { problems: [{ type: 'missing' }], formation: [] },
+      },
+    }));
+    await arrange(true, deps);
+    expect(get(sites)).toBe(s);
+    const preview = get(pendingOptimization)!;
+    dismissReview();
+    preview.apply();
+    expect(get(sites)).toBe(s);
+    await arrange(true, deps);
+    const old = get(pendingOptimization)!;
+    sites.set({ ...s, name: 'edited' });
+    expect(get(pendingOptimization)).toBeNull();
+    old.apply();
+    expect(get(sites).name).toBe('edited');
+    await arrange(true, deps);
+    get(pendingOptimization)!.apply();
+    expect(get(sites).name).toBe('arranged');
+    expect(get(pendingOptimization)).toBeNull();
+  });
   it('reports an error instead of staying silent', async () => {
     const { said, deps } = setup(async () => {
       throw new Error('boom');

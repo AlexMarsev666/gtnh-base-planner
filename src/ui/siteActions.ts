@@ -1,3 +1,6 @@
+import { permitsEdit } from '../model/site/locks';
+import { beginProject } from '../state/projects';
+import type { ImportReport } from '../import/gtnhplanner';
 import { coilById } from '../data/coils';
 import { isFloorBlock } from '../data/floor';
 import { getSiteDef, isSingleBlock } from '../data/generic';
@@ -81,6 +84,7 @@ export function withPlanAdded(s: SiteState, p: PlanState, origin?: [number, numb
 }
 
 export function withGroupRemoved(s: SiteState, id: string): SiteState {
+  if (s.groups.some((g) => g.id === id && g.lock)) return s;
   if (!s.groups.some((g) => g.id === id)) return s;
   return disconnect(
     { ...s, groups: s.groups.filter((g) => g.id !== id) },
@@ -138,6 +142,7 @@ export function withGroupPatched(s: SiteState, id: string, patch: GroupPatch): S
   let changed = false;
   const groups = s.groups.map((g) => {
     if (g.id !== id) return g;
+    if (!permitsEdit(g, Object.keys(patch))) return g;
     const next: SiteGroup = { ...g };
     if (patch.multiblockId !== undefined && patch.multiblockId !== g.multiblockId) {
       const def = getSiteDef(patch.multiblockId);
@@ -270,6 +275,7 @@ export function withGroupDuplicated(s: SiteState, id: string, origin: [number, n
     limits: { ...g.limits },
     enabledHatches: [...g.enabledHatches],
   };
+  delete copy.lock;
   delete copy.source;
   return { ...added, groups: [...added.groups.slice(0, -1), copy] };
 }
@@ -280,6 +286,17 @@ export function withSiteSize(s: SiteState, w: number, d: number): SiteState {
     clampInt(d, SITE_MIN_SIZE, SITE_MAX_SIZE),
   ];
   if (size[0] === s.size[0] && size[1] === s.size[1]) return s;
+  if (
+    s.groups.some(
+      (g) => g.lock && [0, 1].some((i) => g.origin[i] + g.lock!.size[((i + g.rotation) % 2) * 2] > size[i]),
+    )
+  )
+    return s;
+  if (
+    s.groups.some((g) => g.lock) &&
+    s.ports.some((p) => p.pos && (p.pos[0] >= size[0] || p.pos[1] >= size[1]))
+  )
+    return s;
   // Explicit port positions outside the new size fall back to automatic placement.
   const ports = s.ports.map((p) => {
     if (!p.pos || (p.pos[0] < size[0] && p.pos[1] < size[1])) return p;
@@ -290,44 +307,7 @@ export function withSiteSize(s: SiteState, w: number, d: number): SiteState {
   return { ...s, size, ports };
 }
 
-/**
- * The site grown (never shrunk) so the ground box `min`..`max` (x, z; max exclusive) fits with `margin`
- * free blocks around it, up to SITE_MAX_SIZE. Past the west or north edge the site grows that way: every
- * group moves east / south by the growth, and fixed ports stay on their edge.
- */
-export function withGrownToFit(
-  s: SiteState,
-  min: [number, number],
-  max: [number, number],
-  margin: number,
-): SiteState {
-  const [w, d] = s.size;
-  // Only a box that actually leaves the site makes it grow.
-  if (min[0] >= 0 && min[1] >= 0 && max[0] <= w && max[1] <= d) return s;
-  const shift = [0, 1].map((i) => (min[i] < 0 ? Math.min(SITE_MAX_SIZE - s.size[i], margin - min[i]) : 0));
-  const size = [0, 1].map((i) =>
-    Math.min(
-      SITE_MAX_SIZE,
-      Math.max(SITE_MIN_SIZE, s.size[i] + shift[i], max[i] > s.size[i] ? max[i] + shift[i] + margin : 0),
-    ),
-  ) as [number, number];
-  if (shift[0] === 0 && shift[1] === 0 && size[0] === w && size[1] === d) return s;
-  const groups =
-    shift[0] || shift[1]
-      ? s.groups.map((g) => ({
-          ...g,
-          origin: [g.origin[0] + shift[0], g.origin[1] + shift[1]] as [number, number],
-        }))
-      : s.groups;
-  const ports = s.ports.map((p) => {
-    if (!p.pos) return p;
-    // Keep a fixed port on its edge: west / north stay at 0, east / south follow the new edge.
-    const along = (i: 0 | 1, v: number) =>
-      v === 0 ? 0 : v === s.size[i] - 1 ? size[i] - 1 : Math.min(size[i] - 1, v + shift[i]);
-    return { ...p, pos: [along(0, p.pos[0]), along(1, p.pos[1])] as [number, number] };
-  });
-  return { ...s, size, groups, ports };
-}
+export { withGrownToFit } from '../model/site/grow';
 
 export function withCorridor(s: SiteState, n: number): SiteState {
   const corridor = clampInt(n, 0, MAX_CORRIDOR);
@@ -372,7 +352,8 @@ const clearSelection = () => {
   isolate.set(null);
 };
 
-export function replaceSite(next: SiteState): void {
+export function replaceSite(next: SiteState, report?: ImportReport): void {
+  beginProject(next, report);
   clearSelection();
   forgetPipes();
   site.set(next);

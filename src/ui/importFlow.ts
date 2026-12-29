@@ -12,7 +12,7 @@ export interface ImportFlowDeps {
     signal: AbortSignal,
   ) => Promise<ImportResult>;
   releaseIfBackedUp: (kind: 'site') => void;
-  replaceSite: (next: SiteState) => void;
+  replaceSite: (next: SiteState, report: ImportResult['report']) => void;
   showSite: () => void;
   notify: (text: string, ms?: number, slot?: string) => void;
   /** Closes the dialog. */
@@ -43,7 +43,7 @@ export async function runImport(
   if (signal.aborted) return null;
   const { site: next, report } = result;
   deps.releaseIfBackedUp('site');
-  deps.replaceSite(next);
+  deps.replaceSite(next, report);
   deps.showSite();
   const fit = opts.fit ?? true;
   const notes = [t.importer.done(report.groups, report.ports, report.links)];

@@ -232,6 +232,35 @@ describe('single-block groups', () => {
     expect(b.problems).toEqual([{ type: 'assignInactive', resource: 'item:a', unit: 7 }]);
     expect(b.hatches.some((h) => h.resource === 'item:a')).toBe(false);
   });
+
+  it('uses different shared flows on either side of the middle machine', () => {
+    const b = buildGroup(SINGLE_BLOCK_DEF, 3, { ...none, x: 3 }, [], { itemIn: ['item:a', 'item:b'] });
+    expect(b.hatches.map((h) => h.face)).toEqual(['east', 'west', 'west', 'east', 'east', 'west']);
+  });
+
+  it('keeps the front free and shares the last face for excess flows on a lone machine', () => {
+    const b = buildGroup(SINGLE_BLOCK_DEF, 1, none, [], { itemIn: items(6) });
+    expect(b.hatches.map((h) => h.face)).toEqual(['south', 'east', 'west', 'up', 'down', 'down']);
+  });
+
+  it('aligns flows across a row so neighbours can share the cell between them', () => {
+    const b = buildGroup(SINGLE_BLOCK_DEF, 2, { x: 2, y: 1, z: null }, [], {
+      itemIn: ['item:a'],
+      itemOut: ['item:b'],
+      fluidIn: ['fluid:c'],
+      fluidOut: ['fluid:d'],
+      energy: ['power:eu'],
+    });
+    const faces = (unit: number) =>
+      Object.fromEntries(b.hatches.filter((h) => h.unitIds[0] === unit).map((h) => [h.resource!, h.face]));
+    const left = faces(0);
+    const right = faces(1);
+    // The one cell between the two machines serves the same flow from both sides.
+    expect(left['item:a']).toBe('east');
+    expect(right['item:a']).toBe('west');
+    // Five flows get five different faces.
+    expect(new Set(Object.values(left)).size).toBe(5);
+  });
 });
 
 describe('one warning per overload', () => {

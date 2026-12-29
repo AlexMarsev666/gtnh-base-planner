@@ -79,7 +79,7 @@ export function saveStoredSite(site: SiteState, storage: StorageLike | null = br
   try {
     const text = JSON.stringify(validateSiteState(site));
     // Never write what `siteFromJson` would refuse to read back.
-    if (text.length > MAX_SITE_JSON_BYTES) return false;
+    if (new TextEncoder().encode(text).length > MAX_SITE_JSON_BYTES) return false;
     storage.setItem(SITE_STORAGE_KEY, text);
     return true;
   } catch {

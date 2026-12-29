@@ -75,7 +75,9 @@
               const id = g.id === $siteGroup ? null : g.id;
               siteGroup.set(id);
               if (id) onselect?.();
-            }}>{groupName($site, g.id)}</button
+            }}
+            >{groupName($site, g.id)}{#if g.lock}
+              · {t.site[g.lock.mode]}{/if}</button
           >
           {#if errors > 0}
             <span

@@ -66,7 +66,9 @@ export interface RouteNetSpec {
   terminals: RouteTerminal[];
 }
 
+export type RouteFailure = 'grid' | 'nets' | 'budget' | 'blocked' | 'path';
 export interface RouteResult {
+  failure?: RouteFailure;
   /** Polylines of pipe cells; each starts on the tree built so far. */
   paths: Vec3[][];
   /** Pipe blocks. */
@@ -84,6 +86,10 @@ export interface RouteResult {
 }
 
 export interface RouterInput {
+  /** Reference path for differential tests and profiling. */
+  fullGrid?: boolean;
+  /** Optional tighter search budget per net. */
+  workCap?: number;
   /** Inclusive min, exclusive max of the routing box. */
   box: { min: Vec3; max: Vec3 };
   /** Structure cells (anything solid). Cells outside the box are ignored. */
@@ -143,6 +149,8 @@ interface Term {
 }
 
 interface NetState {
+  workCap: number;
+  exhausted?: boolean;
   terms: Term[];
   /** Pipe cells (insertion order) and paths, as grid indices. */
   cells: number[];
@@ -159,7 +167,7 @@ interface NetState {
  */
 function routeNet(g: Grid, s: Search, net: number, st: NetState, soft: boolean): number[] {
   const n = st.terms.length;
-  s.workLimit = s.work + NET_WORK_CAP;
+  s.workLimit = s.work + st.workCap;
   s.stubId++;
   for (const c of st.stubs) s.stubMark[c] = s.stubId;
   s.stubCount = st.stubs.length;
@@ -225,6 +233,7 @@ function routeNet(g: Grid, s: Search, net: number, st: NetState, soft: boolean):
     // A seed that later became part of a longer path is not worth a separate single-cell path.
     st.paths = paths.length > 1 ? paths.slice(1) : paths;
     st.via = via;
+    st.exhausted = s.work > s.workLimit;
     for (const c of tree) if (g.occ[c] < PIPE || !sharedWith(g, c, net)) g.occ[c] = PIPE + net;
   }
   return tree;
@@ -347,9 +356,42 @@ function statsOf(
   return out;
 }
 
+/** Crop only empty horizontal margins. Every solid and reserved cell stays inside
+ * the box, so flood fill cannot invent an opening into a sealed space. Keep the
+ * site's vertical extent, world coordinates, shared junctions and network order. */
 export function routeNets(input: RouterInput): RouteResult[] {
+  const { min, max } = input.box;
+  const area = (max[0] - min[0]) * (max[2] - min[2]);
+  if (area < 12000 || !input.nets.length || input.fullGrid) return routeBox(input);
+  const solids = Array.from(input.solids),
+    keepFree = Array.from(input.keepFree);
+  const full = { ...input, solids, keepFree };
+  let west = max[0],
+    north = max[2],
+    east = min[0],
+    south = min[2];
+  function include([x, , z]: Vec3) {
+    west = Math.min(west, x);
+    north = Math.min(north, z);
+    east = Math.max(east, x + 1);
+    south = Math.max(south, z + 1);
+  }
+  solids.forEach(include);
+  keepFree.forEach(include);
+  for (const n of input.nets) for (const t of n.terminals) include(t.cell);
+  for (const margin of [6, 18]) {
+    const lo: Vec3 = [Math.max(min[0], west - margin), min[1], Math.max(min[2], north - margin)];
+    const hi: Vec3 = [Math.min(max[0], east + margin), max[1], Math.min(max[2], south + margin)];
+    if ((hi[0] - lo[0]) * (hi[2] - lo[2]) > area / 3) break;
+    const local = routeBox({ ...full, box: { min: lo, max: hi } });
+    if (local.every((r) => r.total === r.connected)) return local;
+  }
+  return routeBox(full);
+}
+function routeBox(input: RouterInput): RouteResult[] {
   const nets = input.nets;
   const empty = (spec: RouteNetSpec): RouteResult => ({
+    failure: g ? 'nets' : 'grid',
     paths: [],
     length: 0,
     connected: 0,
@@ -367,6 +409,7 @@ export function routeNets(input: RouterInput): RouteResult[] {
   for (const p of input.keepFree) if (inside(g, p) && g.occ[idx(g, p)] === FREE) g.occ[idx(g, p)] = KEEP;
 
   const states: NetState[] = nets.map((spec) => ({
+    workCap: Math.min(input.workCap ?? NET_WORK_CAP, NET_WORK_CAP),
     terms: spec.terminals.map((t) => ({
       spec: t,
       faces: t.faces,
@@ -389,12 +432,27 @@ export function routeNets(input: RouterInput): RouteResult[] {
     st.terms.map((t) => ({
       net,
       share: t.spec.share,
+      owner: t.spec.cell.join(),
       cells: [...t.cells].filter((c) => c >= 0 && g.open[c] === 1 && g.occ[c] === FREE),
     })),
   );
+  // A single-block machine keeps all its hatches on one block, so several terminals share `owner` and its
+  // free sides. One with no spare side must not lose a side to a neighbour that has others: for example an
+  // edge full of five-flow machines next to a three-flow machine, where the latter could take any other side.
+  const owners = new Map<string, { terminals: number; cells: Set<number> }>();
+  for (const c of claimers) {
+    const entry = owners.get(c.owner) ?? { terminals: 0, cells: new Set<number>() };
+    entry.terminals++;
+    for (const cell of c.cells) entry.cells.add(cell);
+    owners.set(c.owner, entry);
+  }
+  const spare = (owner: string): number => {
+    const o = owners.get(owner)!;
+    return o.cells.size - o.terminals;
+  };
   claimers
     .map((c, i) => ({ ...c, i }))
-    .sort((a, b) => a.cells.length - b.cells.length || a.i - b.i)
+    .sort((a, b) => a.cells.length - b.cells.length || spare(a.owner) - spare(b.owner) || a.i - b.i)
     .forEach(({ net, share, cells: options }) => {
       const joins = (cell: number) => share !== undefined && g.shared.get(cell)?.hatch === share;
       const c = options.find((cell) => g.claim[cell] === 0 || g.claim[cell] === net + 1 || joins(cell));
@@ -443,7 +501,7 @@ export function routeNets(input: RouterInput): RouteResult[] {
 
   const snapshot = () => ({
     occ: g.occ.slice(),
-    nets: states.map((x) => ({ cells: x.cells, paths: x.paths, via: x.via })),
+    nets: states.map((x) => ({ cells: x.cells, paths: x.paths, via: x.via, exhausted: x.exhausted })),
   });
   const restore = (snap: ReturnType<typeof snapshot>): void => {
     g.occ.set(snap.occ);
@@ -451,6 +509,7 @@ export function routeNets(input: RouterInput): RouteResult[] {
       states[i].cells = x.cells;
       states[i].paths = x.paths;
       states[i].via = x.via;
+      states[i].exhausted = x.exhausted;
     });
   };
   const beats = (a: [number, number], b: [number, number]) => a[0] > b[0] || (a[0] === b[0] && a[1] < b[1]);
@@ -507,6 +566,18 @@ export function routeNets(input: RouterInput): RouteResult[] {
   const depth = Math.max(0, (trench ?? 0) - g.oy - 1 - (input.floorY === undefined ? 0 : 1));
   return states.map((st) => ({
     stats: statsOf(g, st, trench, depth, input.floorY),
+    ...(connectedCount(st) < st.terms.length
+      ? {
+          failure: (st.exhausted || exhausted()
+            ? 'budget'
+            : st.terms.some(
+                  (t, i) =>
+                    st.via[i] < 0 && !t.cells.some((c) => c >= 0 && g.open[c] === 1 && g.occ[c] !== KEEP),
+                )
+              ? 'blocked'
+              : 'path') as RouteFailure,
+        }
+      : {}),
     paths: st.paths.map((p) => p.map((i) => pos(g, i))),
     length: st.cells.length,
     connected: connectedCount(st),

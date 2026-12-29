@@ -187,6 +187,7 @@ export function annealGroups(
     r: Rotation = m.rot[i],
     s: number = m.shape[i],
   ): boolean => {
+    if (site.groups[i].lock) return false;
     const was = [m.x[i], m.z[i], m.rot[i], m.shape[i]] as const;
     m.set(i, x, z, r, s);
     if (m.valid(i)) return true;
@@ -195,7 +196,7 @@ export function annealGroups(
   };
 
   /** Groups that can be packed more than one way. */
-  const reshapable = m.shapes.flatMap((list, i) => (list.length > 1 ? [i] : []));
+  const reshapable = m.shapes.flatMap((list, i) => (!site.groups[i].lock && list.length > 1 ? [i] : []));
 
   /** Packs a group another way, in place: around its centre, else from its min corner. */
   const reshape = (): boolean => {
@@ -237,6 +238,8 @@ export function annealGroups(
     const chosen = [seed];
     for (const p of shuffled(m.partners[seed])) if (chosen.length < 3) chosen.push(p);
     if (chosen.length < 2 && m.n > 1) chosen.push((seed + randInt(1, m.n - 1)) % m.n);
+    for (let i = chosen.length - 1; i >= 0; i--) if (site.groups[chosen[i]].lock) chosen.splice(i, 1);
+    if (!chosen.length) return false;
     const old = chosen.map((i) => [i, m.x[i], m.z[i], m.rot[i]] as const);
     for (const i of chosen) m.setPresent(i, false);
     chosen.splice(0, chosen.length, ...shuffled(chosen));
@@ -334,6 +337,7 @@ export function annealGroups(
     } else if (pickMove < 0.8) {
       const i = randInt(0, m.n - 1);
       const j = (i + randInt(1, m.n - 1)) % m.n;
+      if (site.groups[i].lock || site.groups[j].lock) continue;
       const ci = [m.x[i] + m.w[i] / 2, m.z[i] + m.d[i] / 2];
       const cj = [m.x[j] + m.w[j] / 2, m.z[j] + m.d[j] / 2];
       const pi = [m.x[i], m.z[i]] as const;

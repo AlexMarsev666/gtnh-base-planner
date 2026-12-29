@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:unit": "vitest run",
     "e2e": "playwright test",
+    "e2e:screenshots": "playwright test --update-snapshots=all",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

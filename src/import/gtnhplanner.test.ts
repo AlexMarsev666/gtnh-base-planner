@@ -24,6 +24,17 @@ import { getSiteDef } from '../data/generic';
 
 const text = JSON.stringify(fixture);
 
+it('records traceable mappings, malformed rows, skipped machines and ports', () => {
+  const project = parseGtnhProject(text);
+  const first = importRows(project).find((r) => r.proposed.type === 'multiblock')!;
+  const { report, site } = buildSiteFromGtnh(project, new Map([[first.node.id, { type: 'skip' }]]));
+  const events = report.events!;
+  expect(events.map((e) => e.reason)).toEqual(
+    expect.arrayContaining(['disabled', 'skip', 'invalid', 'port']),
+  );
+  expect(events.filter((e) => e.group).map((e) => e.group)).toEqual(site.groups.map((g) => g.id));
+  expect(events.filter((e) => e.port).every((e) => site.ports.some((p) => p.id === e.port))).toBe(true);
+});
 describe('parseGtnhProject', () => {
   it('reads recipes, nodes, storages and edges and skips malformed entries', () => {
     const p = parseGtnhProject(text);

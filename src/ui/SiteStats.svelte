@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { getSiteDef } from '../data/generic';
+  import { groupLabel } from '../data/generic';
   import { t } from '../i18n/en';
   import { site, siteGroup, siteNet } from '../state/site';
-  import { splitWarnings } from './siteInspect';
+  import { diagnose } from '../model/site/diagnostics';
+  import { reviewText } from '../i18n/review';
+  import { sitePipes, siteCables } from '../state/site';
   import { siteBuild, siteBusy } from './sitePipeline';
 
   interface Props {
@@ -24,8 +26,20 @@
       return out;
     }
     if (s.pipeBlocks) out.push(t.pipeLength(s.pipeBlocks));
-    if (s.cableBlocks) out.push(t.cableLength(s.cableBlocks));
+    if (s.cableBlocks) {
+      const byType = new Map<string, number>();
+      for (const n of build.nets)
+        if (n.kind === 'power' && n.route?.length)
+          byType.set(
+            $site.resources[n.resource]?.name ?? n.resource,
+            (byType.get($site.resources[n.resource]?.name ?? n.resource) ?? 0) + n.route.length,
+          );
+      if (byType.size) for (const [name, blocks] of byType) out.push(t.site.cableType(name, blocks));
+      else out.push(t.cableLength(s.cableBlocks));
+    }
     if (s.terminals) out.push(t.site.connected(s.connected, s.terminals));
+    if (diagnosis?.missing) out.push(reviewText.missing(diagnosis.missing));
+    if ((!$sitePipes || !$siteCables) && build.nets.some((n) => !n.route)) out.push(reviewText.unchecked);
     return out;
   });
 
@@ -41,7 +55,7 @@
     }
     const g = build.groups.find((x) => x.group.id === $siteGroup);
     if (g) {
-      const name = g.group.label ?? g.def?.name ?? getSiteDef(g.group.multiblockId)?.name ?? g.group.id;
+      const name = groupLabel(g.group, g.def);
       const src = g.group.source
         ? [g.group.source.name, g.group.source.tier].filter(Boolean).join(' · ')
         : undefined;
@@ -50,7 +64,8 @@
     return null;
   });
 
-  const problems = $derived(splitWarnings(build?.warnings ?? []).problems.length);
+  const diagnosis = $derived(build ? diagnose(build) : null);
+  const problems = $derived(diagnosis ? diagnosis.problems.length + diagnosis.formation.length : 0);
 </script>
 
 {#if main.length || detail}

@@ -1,15 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { capture, collectErrors } from './helpers';
 
 /** Renderer checks against the standalone harness page (`renderer-harness.html`). */
-
-function trackErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
 
 async function open(page: Page, query: string): Promise<void> {
   await page.setViewportSize({ width: 1200, height: 800 });
@@ -34,11 +26,11 @@ function inkRatio(page: Page): Promise<number> {
 }
 
 test('renders coke ovens, picks units, x-ray, no console errors', async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = collectErrors(page);
   await open(page, 'count=12');
   const canvas = page.getByTestId('scene');
   expect(await inkRatio(page)).toBeGreaterThan(0.05);
-  await page.screenshot({ path: 'e2e/screenshots/renderer-simple.png' });
+  await capture(page, 'renderer-simple.png');
 
   // Click the middle of the scene: it is covered by blocks.
   const box = (await canvas.boundingBox())!;
@@ -46,7 +38,7 @@ test('renders coke ovens, picks units, x-ray, no console errors', async ({ page 
   await expect.poll(() => page.evaluate(() => window.__harness!.picks.length)).toBe(1);
   const picked = await page.evaluate(() => window.__harness!.picks[0]);
   expect(picked.length).toBeGreaterThan(0);
-  await page.screenshot({ path: 'e2e/screenshots/renderer-selected.png' });
+  await capture(page, 'renderer-selected.png');
 
   // Background click (top-right corner) clears the pick.
   await page.mouse.click(box.x + box.width - 10, box.y + 10);
@@ -65,23 +57,23 @@ test('renders coke ovens, picks units, x-ray, no console errors', async ({ page 
   await page.dblclick('canvas', { position: { x: 5, y: 5 } }); // reset view
   await page.waitForTimeout(150);
   expect(await inkRatio(page)).toBeGreaterThan(0.02);
-  await page.screenshot({ path: 'e2e/screenshots/renderer-xray.png' });
+  await capture(page, 'renderer-xray.png');
 
   expect(errors).toEqual([]);
 });
 
 test('detailed mode falls back or loads without console errors', async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = collectErrors(page);
   await open(page, 'count=4&mode=detailed');
   const mode = await page.evaluate(() => window.__harness!.renderer.viewMode);
   expect(['simple', 'detailed']).toContain(mode);
   expect(await inkRatio(page)).toBeGreaterThan(0.05);
-  await page.screenshot({ path: 'e2e/screenshots/renderer-detailed.png' });
+  await capture(page, 'renderer-detailed.png');
   expect(errors).toEqual([]);
 });
 
 test('60 coke ovens render within budget', async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = collectErrors(page);
   await open(page, 'count=60');
   expect(await page.evaluate(() => window.__harness!.unitCount)).toBe(60);
   const ms = await page.evaluate(() => window.__harness!.benchmark(60));
@@ -90,6 +82,6 @@ test('60 coke ovens render within budget', async ({ page }) => {
   expect(info.calls).toBeLessThan(80);
   // Headless Chromium renders in software; keep the bound loose, real GPUs are far below 16 ms.
   expect(ms).toBeLessThan(280);
-  await page.screenshot({ path: 'e2e/screenshots/renderer-60.png' });
+  await capture(page, 'renderer-60.png');
   expect(errors).toEqual([]);
 });

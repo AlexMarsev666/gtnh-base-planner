@@ -77,7 +77,28 @@ export interface GtnhEdge {
   ratePerSecond?: number;
 }
 
+export interface ImportEvent {
+  reason:
+    | 'invalid'
+    | 'adjusted'
+    | 'disabled'
+    | 'unknown'
+    | 'skip'
+    | 'single'
+    | 'placeholder'
+    | 'multiblock'
+    | 'port'
+    | 'replacement'
+    | 'aspect'
+    | 'limit';
+  source: string;
+  group?: string;
+  port?: string;
+  link?: string;
+  detail?: string;
+}
 export interface GtnhProject {
+  events?: ImportEvent[];
   name: string;
   schemaVersion?: number;
   /** The file comes from a newer export format than `KNOWN_SCHEMA_VERSION`: fields may have been missed. */
@@ -158,13 +179,18 @@ export function parseGtnhProject(text: string): GtnhProject {
     if (n > IMPORT_LIMITS[section])
       throw new ImportError(`Too many ${section} (${n}); at most ${IMPORT_LIMITS[section]} can be imported.`);
   }
+  const events: ImportEvent[] = [];
+  let recordName = '';
   let skipped = 0;
   let adjusted = 0;
   /** A machine count: finite and within the site codec's limit; anything else is clamped (default 1). */
   const count = (v: unknown): number => {
     if (v === undefined) return 1;
     const c = Math.min(MAX_MACHINE_COUNT, Math.max(0, num(v) ?? 1));
-    if (c !== v) adjusted++;
+    if (c !== v) {
+      adjusted++;
+      events.push({ source: recordName, reason: 'adjusted', detail: String(c) });
+    }
     return c;
   };
   /** A rate per second: finite, 0 to `MAX_RATE`; otherwise dropped (a clamped nonsense rate would mislead). */
@@ -173,10 +199,12 @@ export function parseGtnhProject(text: string): GtnhProject {
     const n = num(v);
     if (n !== undefined && n >= 0 && n <= MAX_RATE) return n;
     adjusted++;
+    events.push({ source: recordName, reason: 'adjusted' });
     return undefined;
   };
   const recipes = new Map<string, GtnhRecipe>();
-  for (const r of list(data.recipes)) {
+  for (const [index, r] of list(data.recipes).entries()) {
+    recordName = 'recipes #' + (index + 1);
     const rid = isObj(r) ? str(r.id) : undefined;
     const machineType = isObj(r) ? str(r.machineType) : undefined;
     if (
@@ -187,6 +215,7 @@ export function parseGtnhProject(text: string): GtnhProject {
       list(r.outputs).length > IMPORT_LIMITS.stacks
     ) {
       skipped++;
+      events.push({ source: recordName, reason: 'invalid' });
       continue;
     }
     const stacks = (v: unknown) =>
@@ -213,12 +242,14 @@ export function parseGtnhProject(text: string): GtnhProject {
   }
   const nodes: GtnhNode[] = [];
   const nodeIds = new Set<string>();
-  for (const n of list(data.nodes)) {
+  for (const [index, n] of list(data.nodes).entries()) {
+    recordName = 'nodes #' + (index + 1);
     const id = isObj(n) ? str(n.id) : undefined;
     const recipeId = isObj(n) ? str(n.recipeId) : undefined;
     // A repeated node id would make every link to it ambiguous.
     if (!isObj(n) || !id || !recipeId || nodeIds.has(id)) {
       skipped++;
+      events.push({ source: recordName, reason: 'invalid' });
       continue;
     }
     nodeIds.add(id);
@@ -232,12 +263,14 @@ export function parseGtnhProject(text: string): GtnhProject {
     });
   }
   const storages: GtnhStorage[] = [];
-  for (const s of list(data.storages)) {
+  for (const [index, s] of list(data.storages).entries()) {
+    recordName = 'storages #' + (index + 1);
     const kind = isObj(s) ? kindOf(s.kind) : undefined;
     const id = isObj(s) ? str(s.id) : undefined;
     const resourceId = isObj(s) ? str(s.resourceId) : undefined;
     if (!isObj(s) || !id || !kind || !resourceId) {
       skipped++;
+      events.push({ source: recordName, reason: 'invalid' });
       continue;
     }
     const color = str(s.dominantColor);
@@ -253,7 +286,8 @@ export function parseGtnhProject(text: string): GtnhProject {
     });
   }
   const edges: GtnhEdge[] = [];
-  for (const e of list(data.edges)) {
+  for (const [index, e] of list(data.edges).entries()) {
+    recordName = 'edges #' + (index + 1);
     const kind = isObj(e) ? kindOf(e.resourceKind) : undefined;
     const id = isObj(e) ? str(e.id) : undefined;
     const source = isObj(e) ? str(e.source) : undefined;
@@ -261,6 +295,7 @@ export function parseGtnhProject(text: string): GtnhProject {
     const resourceId = isObj(e) ? str(e.resourceId) : undefined;
     if (!isObj(e) || !id || !source || !target || !kind || !resourceId) {
       skipped++;
+      events.push({ source: recordName, reason: 'invalid' });
       continue;
     }
     edges.push({
@@ -282,6 +317,7 @@ export function parseGtnhProject(text: string): GtnhProject {
     storages,
     edges,
     skipped,
+    ...(events.length ? { events } : {}),
     adjusted,
   };
 }

@@ -50,7 +50,22 @@ export type TransformerStep = 'up' | 'down';
 export const TRANSFORMER_AMPS = [4, 16, 64] as const;
 export type TransformerAmps = (typeof TRANSFORMER_AMPS)[number];
 
+export interface GroupLock {
+  mode: 'layout' | 'built';
+  units: import('../multiblock/types').Unit[];
+  size: import('../core/types').Vec3;
+  // Local placement inputs reproduce the physical cells. Faces are the final world directions.
+  fixed?: {
+    demand: import('./group').Demand;
+    toward: import('./group').Toward;
+    avoid: import('../core/types').Vec3[];
+    below: boolean;
+    faces: import('../core/types').Dir[];
+  };
+  signature: string;
+}
 export interface SiteGroup {
+  lock?: GroupLock;
   /** Stable id within the site (`[a-z0-9_-]`), used by links. */
   id: string;
   /** Display name override; defaults to the multiblock name. */
@@ -153,7 +168,7 @@ export interface SiteRouting {
 }
 
 export interface SiteState {
-  v: 1;
+  v: 1 | 2;
   kind: 'site';
   name?: string;
   /** [width along X, depth along Z] in blocks. */

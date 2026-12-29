@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { multiblockLabel } from '../data/catalog';
   import { PLACEHOLDER_ID, SINGLE_BLOCK_ID } from '../data/generic';
   import { t } from '../i18n/en';
   import { plan } from '../state/store';
@@ -18,7 +19,7 @@
   }
   let { onadd, onimport }: Props = $props();
 
-  const name = $derived($machineDef?.name ?? $plan.multiblockId);
+  const name = $derived($machineDef ? multiblockLabel($machineDef) : $plan.multiblockId);
 
   let fileInput = $state<JsonFileInput>();
 </script>

@@ -1,4 +1,5 @@
 import { blockInfo } from '../data/blocks';
+import { multiblockLabel } from '../data/catalog';
 import type { HatchKind, MultiblockDef } from '../model/multiblock/types';
 import type { TextureManifest } from '../render/detailed';
 import textureManifest from '../render/textures.json';
@@ -131,5 +132,5 @@ export function cachedIconFaces(def: MultiblockDef): IconFaces {
 export function matchesQuery(def: MultiblockDef, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [def.name, def.tier ?? '', def.id].some((s) => s.toLowerCase().includes(q));
+  return [def.name, def.tier ?? '', multiblockLabel(def), def.id].some((s) => s.toLowerCase().includes(q));
 }

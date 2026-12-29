@@ -175,17 +175,16 @@ describe('resolveRoutedLayout', () => {
     expect(r.pipes).toEqual(routePipes(def, r.pack.units, r.hatches.hatches, kinds));
   });
 
-  it('connects every hatch of every hand-made catalog multiblock in dense layouts', () => {
-    // Generated entries get lighter checks in generated.test.ts; routing all of them here takes minutes.
-    for (const def of catalog.filter((d) => !d.generated))
-      for (const [n, limits] of [
-        [30, { x: 4, y: null, z: 4 }],
-        [64, { x: 6, y: null, z: 6 }],
-      ] as const) {
-        const r = routedResolve(def.id, n, limits);
-        expect(unconnected(r.pipes), `${def.id} × ${n}`).toBe(0);
-      }
-  }, 60_000);
+  // Give each machine its own timeout and report failures by catalog id.
+  it.each(handMade)('connects every hatch of $id in dense layouts', (def) => {
+    for (const [n, limits] of [
+      [30, { x: 4, y: null, z: 4 }],
+      [64, { x: 6, y: null, z: 6 }],
+    ] as const) {
+      const r = routedResolve(def.id, n, limits);
+      expect(unconnected(r.pipes), `${def.id} × ${n}`).toBe(0);
+    }
+  });
 
   it('routes the loosest layout even when the tries run out, and keeps the best', () => {
     // Layouts are tried with a few negotiation rounds; the best gets the full negotiation at the end.

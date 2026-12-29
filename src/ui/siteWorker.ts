@@ -6,6 +6,7 @@ import {
   type ImportReport,
   type MachineChoice,
 } from '../import/gtnhplanner';
+import { smartFix, type FixTarget, type FixResult, type Scope } from '../model/site/smartFix';
 import { loadCatalog } from '../data/catalog';
 import { createSiteBuilder } from '../model/site/build';
 import type { SiteBuild, SiteBuildOptions } from '../model/site/buildTypes';
@@ -25,6 +26,7 @@ import { arrangeHere, type Arranged, type ArrangeProgress } from './siteArrange'
  */
 
 export type SiteWorkerRequest =
+  | { id: number; type: 'fix'; site: SiteState; routing: SiteRouting; target: FixTarget }
   | { id: number; type: 'build'; site: SiteState; opts: SiteBuildOptions }
   | { id: number; type: 'arrange'; site: SiteState; routing: SiteRouting; optimize?: boolean }
   | {
@@ -42,6 +44,8 @@ export type SiteWorkerRequest =
  * terminating the worker instead.
  */
 export type SiteWorkerResponse =
+  | { id: number; fix: FixResult }
+  | { id: number; checked: number; scope: Scope }
   | { id: number; build: SiteBuild; partial?: boolean }
   | { id: number; progress: ArrangeProgress }
   | { id: number; imported: { site: SiteState; report: ImportReport } }
@@ -75,6 +79,15 @@ function handle(req: SiteWorkerRequest | MachineWorkerRequest): void {
   try {
     if (req.type === 'machine') {
       handleMachine(req, post);
+      return;
+    }
+    if (req.type === 'fix') {
+      void smartFix(req.site, req.routing, req.target, {
+        progress: (checked, scope) => post({ id: req.id, checked, scope }),
+      }).then(
+        (fix) => post({ id: req.id, fix }),
+        (err) => post({ id: req.id, error: message(err) }),
+      );
       return;
     }
     if (req.type === 'import') {

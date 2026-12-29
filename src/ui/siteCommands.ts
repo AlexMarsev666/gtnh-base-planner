@@ -1,4 +1,6 @@
-import { get, type Readable, type Writable } from 'svelte/store';
+import { respectsLocks } from '../model/site/locks';
+import { get, writable, type Readable, type Writable } from 'svelte/store';
+import { reviewText } from '../i18n/review';
 import { t } from '../i18n/en';
 import type { RoutingDepth, SiteRouting, SiteState } from '../model/site/types';
 import { effectiveRouting } from '../share/siteCodec';
@@ -66,6 +68,16 @@ export function neatArrange(deps: ArrangeDeps = {}): Promise<void> {
   return runArrange('neat', deps);
 }
 
+export const pendingOptimization = writable<{
+  candidate: SiteState;
+  details: NonNullable<Arranged['optimized']>;
+  apply: () => void;
+} | null>(null);
+let cancelReview = () => {};
+export function dismissReview() {
+  cancelReview();
+  pendingOptimization.set(null);
+}
 async function runArrange(
   kind: 'arrange' | 'optimize' | 'neat',
   {
@@ -77,6 +89,7 @@ async function runArrange(
     undo = undoAction,
   }: ArrangeDeps = {},
 ): Promise<void> {
+  dismissReview();
   const s = get(sites);
   if (!s.groups.length) return;
   const optimize = kind === 'optimize';
@@ -112,8 +125,48 @@ async function runArrange(
     cancelled();
     return;
   }
+  if (!respectsLocks(s, r.site)) {
+    say(t.site.lockHint, 5000, 'arrange');
+    return;
+  }
   // An optimise that found nothing better changes nothing (and leaves no undo step).
-  const unchanged = r.fits && r.optimized?.improved === false;
+  const unchanged = optimize && (!r.fits || r.optimized?.improved === false);
+  const details = r.optimized;
+  const d = details?.diagnosis;
+  if (!unchanged && details && d && (d.problems.length || d.formation.length)) {
+    const candidate = r.site;
+    const current = () =>
+      get(sites) === s && JSON.stringify(effectiveRouting(s, get(below))) === startedAgainst;
+    const clearIfEdited = () => {
+      if (!current()) dismissReview();
+    };
+    const stop = sites.subscribe(clearIfEdited),
+      stopBelow = below.subscribe(clearIfEdited);
+    cancelReview = () => {
+      stop();
+      stopBelow();
+      cancelReview = () => {};
+    };
+    const review = {
+      candidate,
+      details,
+      apply: () => {
+        if (get(pendingOptimization) !== review || !current()) return;
+        dismissReview();
+        sites.set(candidate);
+        arrangeOutcome.set({
+          kind,
+          fits: true,
+          floors: r.floors,
+          improved: true,
+          truncated: details.truncated,
+        });
+        say(optimizedNotice(details), 6000, 'arrange', undo());
+      },
+    };
+    pendingOptimization.set(review);
+    return;
+  }
   if (!unchanged) sites.set(kind === 'neat' ? { ...r.site, routing } : r.site);
   arrangeOutcome.set({
     kind,
@@ -153,7 +206,7 @@ interface ArrangeDeps {
 /** What optimising did, in the router's numbers (pipe and cable blocks). */
 function optimizedNotice(o: NonNullable<Arranged['optimized']>): string {
   const text = o.improved
-    ? t.site.optimized(o.start.blocks, o.result.blocks, o.reshaped)
+    ? t.site.optimized(o.start.blocks, o.result.blocks, o.reshaped) + reviewText.delta(o.start, o.result)
     : t.site.optimizedSame;
   return o.truncated ? `${text} ${t.site.optimizeTruncated}` : text;
 }

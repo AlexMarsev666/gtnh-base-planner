@@ -1,5 +1,5 @@
 import { get, writable, type Readable } from 'svelte/store';
-import { getSiteDef } from '../data/generic';
+import { groupLabel } from '../data/generic';
 import { t } from '../i18n/en';
 import type { SiteBuild } from '../model/site/buildTypes';
 import type { SiteGroup, SiteState } from '../model/site/types';
@@ -128,6 +128,13 @@ export function patchGroup(id: string, patch: GroupPatch): void {
     const now = patched.groups.find((g) => g.id === id);
     if (was && now && (was.step || was.amps) && !now.step && !now.amps) notify(t.site.transformerReset);
   }
+  if (
+    patched !== before &&
+    patch.hatchTiers === undefined &&
+    before.groups.find((g) => g.id === id)?.hatchTiers &&
+    !patched.groups.find((g) => g.id === id)?.hatchTiers
+  )
+    notify(t.site.tiersReset, 6000, 'edit', undoAction());
   if (patched !== before) growAfterBuild(id, patched);
 }
 
@@ -149,7 +156,7 @@ function selectedId(): string | null {
 
 export function groupName(id: string): string {
   const g = get(site).groups.find((x) => x.id === id);
-  return g?.label ?? (g && getSiteDef(g.multiblockId)?.name) ?? id;
+  return g ? groupLabel(g) : id;
 }
 
 function selectedPortId(): string | null {
@@ -279,6 +286,7 @@ export function removeSelected(): void {
   }
   const gid = selectedId();
   if (!gid) return;
+  if (get(site).groups.some((g) => g.id === gid && g.lock)) return notify(t.site.lockHint);
   const name = groupName(gid);
   siteGroup.set(null);
   updateSite((s) => withGroupRemoved(s, gid));

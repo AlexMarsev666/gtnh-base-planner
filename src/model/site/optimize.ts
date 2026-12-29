@@ -1,7 +1,7 @@
 import { getSiteDef, isSingleBlock } from '../../data/generic';
 import { annealGroups, defaultIterations, type AnnealOptions } from './anneal';
 import { localFaces, localFootprints, localHeights, localTerminals } from './build';
-import type { SiteBuildOptions, SiteBuilder } from './buildTypes';
+import type { SiteBuild, SiteBuildOptions, SiteBuilder } from './buildTypes';
 import { AbortedError, throttledProgress, throwIfAborted } from './progress';
 import { groupShapes } from './shapes';
 import type { SiteGroup, SiteState } from './types';
@@ -36,6 +36,9 @@ export { AbortedError };
  */
 
 export interface OptimizeOptions extends Pick<AnnealOptions, 'now'> {
+  /** Reuse both routed builds for the comparison, without another search. */
+  onCache?: (hits: number, unique: number) => void;
+  onCompare?: (initial: SiteBuild, result: SiteBuild) => void;
   /** Estimate-annealing proposals per seed. Default `exploreIterations(groups, links)`. */
   iterations?: number;
   /**
@@ -194,21 +197,31 @@ export function optimizeSite(
     let truncated = false;
     /** The router's verdict on a layout, remembered: the annealer comes back to the same layouts often. */
     const scores = new Map<string, LayoutScore>();
+    let hits = 0;
+    let bestBuild: SiteBuild | undefined;
+    let bestScore: LayoutScore | undefined;
     const route = (groups: SiteGroup[]): LayoutScore => {
       const key = layoutKey(groups);
       let score = scores.get(key);
+      if (score) hits++;
       if (!score) {
         throwIfAborted(signal);
-        score = scoreBuild(build({ ...site, groups }, true));
+        const built = build({ ...site, groups }, true);
+        score = scoreBuild(built);
+        if (!bestScore || better(score, bestScore)) {
+          bestScore = score;
+          bestBuild = built;
+        }
         scores.set(key, score);
       }
       return score;
     };
 
     const start = route(site.groups);
+    const initial = opts.baseline ? build(opts.baseline, true) : bestBuild!;
     const baseline = opts.baseline && {
       site: opts.baseline,
-      score: scoreBuild(build(opts.baseline, true)),
+      score: scoreBuild(initial),
     };
     done += ROUTE_WEIGHT;
     report?.(done, total);
@@ -216,6 +229,7 @@ export function optimizeSite(
     const consider = (groups: SiteGroup[]) => {
       const score = route(groups);
       if (better(score, best.score)) best = { groups, score };
+      return score;
     };
 
     const seed = opts.seed ?? site.seed ?? 0;
@@ -265,17 +279,19 @@ export function optimizeSite(
           budgetMs: Math.max(0, limit - used()),
           now: opts.now,
           heat: opts.refineHeat ?? DEFAULT_REFINE_HEAT,
-          evaluate: (groups) => scoreValue(route(groups), bounds),
+          // Scalar heat may tie on negative net material cost. Keep the exact winner of every visit.
+          evaluate: (groups) => scoreValue(consider(groups), bounds),
           signal,
           onProgress: (n) => report?.(done + n * ROUTE_WEIGHT, total),
         });
         done += steps * ROUTE_WEIGHT;
         if (r.truncated) truncated = true;
-        if (r.improved) consider(r.groups);
+        // The callback already compared every exact result, even a rejected move.
       }
     }
     report?.(total, total);
 
+    opts.onCache?.(hits, scores.size);
     const found = best.groups !== site.groups;
     if (baseline && !better(best.score, baseline.score)) {
       result = baseline.site;
@@ -290,6 +306,7 @@ export function optimizeSite(
       };
     }
     const improved = found || !!baseline;
+    if (improved) opts.onCompare?.(initial, bestBuild!);
     result = found ? { ...site, groups: best.groups } : site;
     return {
       site: result,
@@ -314,7 +331,7 @@ function shapeSite(site: SiteState): SiteState {
   const order = site.groups
     .filter((g) => {
       const def = getSiteDef(g.multiblockId);
-      return def && !isSingleBlock(def) && g.count >= 2 && !g.limitsLocked;
+      return def && !isSingleBlock(def) && g.count >= 2 && !g.lock && !g.limitsLocked;
     })
     .sort((a, b) => a.count - b.count);
   for (const g of order) {

@@ -3,8 +3,7 @@ import { COILS, COILS_BY_HEAT } from '../data/coils';
 import { t } from '../i18n/en';
 import { TIERS, type Tier, type Vec3 } from '../model/core/types';
 import type { MultiblockDef } from '../model/multiblock/types';
-import type { PlacedGroup } from '../model/site/buildTypes';
-import { GROUP_STRIDE } from '../model/site/ids';
+
 import { HIGHEST_TIER, effectiveGlassTier } from '../model/tiers';
 import type { UnitValidity, ValidityProblem } from '../model/validity';
 
@@ -52,33 +51,7 @@ export function validityLines(
   return { errors, hints };
 }
 
-/** How many errors the validity holds. */
-export function errorCount(validity: UnitValidity | undefined): number {
-  return Object.values(validity ?? {}).reduce(
-    (n, ps) => n + ps.filter((p) => p.severity === 'error').length,
-    0,
-  );
-}
-
-/**
- * The problems of a placed template group by global unit id: the build's (its own unit ids, shifted into the
- * group's range) and the glass tier problems, which are checked on the placed group.
- */
-export function groupValidity(placed: Pick<PlacedGroup, 'build' | 'index' | 'glassValidity'>): UnitValidity {
-  const out: UnitValidity = {};
-  for (const [id, ps] of Object.entries(placed.build?.validity ?? {}))
-    out[placed.index * GROUP_STRIDE + Number(id)] = [...ps];
-  for (const [id, ps] of Object.entries(placed.glassValidity ?? {})) (out[Number(id)] ??= []).push(...ps);
-  return out;
-}
-
-/** How many problems keep GT from forming a placed group (0 when it forms, or is not built yet). */
-export function groupErrorCount(
-  placed: Pick<PlacedGroup, 'build' | 'index' | 'glassValidity'> | undefined,
-): number {
-  return placed ? errorCount(groupValidity(placed)) : 0;
-}
-
+export { groupValidity, groupErrorCount, errorCount } from '../model/site/diagnostics';
 /**
  * Choices of the heating coil picker: the coil the machine draws (empty value) and every coil of the table, weakest
  * first. `def` is the catalog def, not one with a coil chosen.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getSiteDef } from '../data/generic';
+  import { getSiteDef, groupLabel } from '../data/generic';
   import { t } from '../i18n/en';
   import type { PlacedGroup } from '../model/site/buildTypes';
   import type { SiteGroup } from '../model/site/types';
@@ -21,7 +21,7 @@
   let { group, placed, onreplace }: Props = $props();
 
   const def = $derived(getSiteDef(group.multiblockId));
-  const name = $derived(group.label ?? def?.name ?? group.multiblockId);
+  const name = $derived(groupLabel(group, def));
   const units = $derived(placed?.units.length ?? group.count);
 
   const lines = $derived(
@@ -69,14 +69,17 @@
       {t.generatedTag}: {t.generatedHint}
     </p>{/if}
 
+  {#if group.lock}<p class="hint">{t.site[group.lock.mode]} · {t.site.lockHint}</p>{/if}
   <div class="tabbar">
     <Tabs {tabs} active={$groupTab} onchange={setTab} label={t.site.tabs.group} testid="site-group-tabs" />
   </div>
   <div role="tabpanel" id="site-group-tabs-panel" aria-labelledby="site-group-tabs-tab-{$groupTab}">
     {#if $groupTab === 'machine'}
-      <GroupMachineTab {group} {placed} {lines} {onreplace} />
+      <fieldset disabled={group.lock?.mode === 'built'}>
+        <GroupMachineTab {group} {placed} {lines} {onreplace} />
+      </fieldset>
     {:else if $groupTab === 'packing'}
-      <GroupPackingTab {group} {placed} />
+      <fieldset disabled={!!group.lock}><GroupPackingTab {group} {placed} /></fieldset>
     {:else}
       <GroupPlacementTab {group} {placed} />
     {/if}
@@ -86,13 +89,22 @@
     <button class="btn" data-testid="site-group-duplicate" onclick={duplicateSelected}
       >{t.site.duplicate}</button
     >
-    <button class="btn danger" data-testid="site-group-remove" onclick={removeSelected}
-      >{t.site.removeGroup}</button
+    <button
+      class="btn danger"
+      disabled={!!group.lock}
+      data-testid="site-group-remove"
+      onclick={removeSelected}>{t.site.removeGroup}</button
     >
   </div>
 </div>
 
 <style>
+  fieldset {
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    border: 0;
+  }
   .badge {
     margin-left: 6px;
     padding: 0 4px;

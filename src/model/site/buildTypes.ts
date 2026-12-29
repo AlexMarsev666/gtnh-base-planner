@@ -47,6 +47,7 @@ export interface PlacedGroup {
   min: Vec3;
   max: Vec3;
   demand: Demand;
+  placement?: { toward: import('./group').Toward; avoid: readonly Vec3[]; below: boolean };
   /** Hatches above the glass tier (`glassTier` problems), per unit (global ids); absent when all is well. */
   glassValidity?: UnitValidity;
 }
@@ -85,7 +86,13 @@ export type SiteWarning =
   | { type: 'unplaced'; group: string; count: number }
   | { type: 'unsupported'; group: string; resource: string }
   | { type: 'missing'; group: string; resource: string; units: number }
-  | { type: 'unrouted'; resource: string; connected: number; total: number }
+  | {
+      type: 'unrouted';
+      reason?: import('./router').RouteFailure;
+      resource: string;
+      connected: number;
+      total: number;
+    }
   | { type: 'noport'; port: string }
   | PowerWarning
   | WithGroup<GroupProblem>;

@@ -155,7 +155,7 @@ export interface ResizeRule {
 export interface MultiblockDef {
   id: string;
   name: string;
-  /** Voltage tier or short tag shown in the picker, e.g. "LV", "Steam". */
+  /** Voltage tier or short tag shown in the multiblock's name, e.g. "LV", "Steam". */
   tier?: string;
   /** Link to the GT5-Unofficial (or other) source file the structure was transcribed from. */
   source?: string;

@@ -117,6 +117,43 @@ describe('pipe junctions in front of a hatch several nets end at', () => {
     expect(js[0].colors).toEqual(['#ff0000', '#00ff00', '#0000ff']);
     expect(js[0].nets).toEqual(b.scene.pipes!.map((n) => n.id));
     expect(js[0].dim).toBeUndefined();
+    expect(b.scene.pipes!.map((n) => n.label)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('names energy cables by their resource in the required blocks list', () => {
+    const s = multi();
+    const power = { kind: 'power' as const, color: '#ffff00' };
+    const linked = {
+      ...s,
+      resources: {
+        ...s.resources,
+        'power:hv': { ...power, name: 'HV Cable' },
+        'power:mv': { ...power, name: 'MV Cable' },
+      },
+      links: [
+        ...s.links,
+        { id: 'ph', from: { port: 'ph' }, to: { group: 'ebf' }, resource: 'power:hv' },
+        { id: 'pm', from: { port: 'pm' }, to: { group: 'ebf' }, resource: 'power:mv' },
+      ],
+      ports: [
+        ...s.ports,
+        { id: 'ph', dir: 'in' as const, resource: 'power:hv' },
+        { id: 'pm', dir: 'in' as const, resource: 'power:mv' },
+      ],
+    };
+    const b = createSiteBuilder()(linked, { pipes: true, cables: true, below: true });
+    expect(
+      b.scene
+        .pipes!.filter((n) => n.kind === 'energy')
+        .map((n) => n.label)
+        .sort(),
+    ).toEqual(['HV Cable', 'MV Cable']);
+    expect(
+      requiredBlocks(b.scene)
+        .io.filter((r) => r.io === 'energy')
+        .map((r) => r.label)
+        .sort(),
+    ).toEqual(['HV Cable', 'MV Cable']);
   });
 
   it('shows the bus marker neutral, not in the colour of one resource', () => {

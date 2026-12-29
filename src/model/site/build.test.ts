@@ -316,6 +316,53 @@ describe('buildSite', () => {
     expect(b.scene.pipes!.find((p) => p.color === '#3fa7d6')!.dim).toBe(false);
   });
 
+  it('routes a tight row of five-flow single-block machines next to a neighbour with spare sides', () => {
+    const s = site({
+      size: [24, 24],
+      resources: {
+        'item:oxygen': { kind: 'item', name: 'Oxygen Cell', color: '#7f7f7f' },
+        'item:empty': { kind: 'item', name: 'Empty Cell', color: '#7a7a7a' },
+        'fluid:hydrogen': { kind: 'fluid', name: 'Hydrogen', color: '#ff6565' },
+        'fluid:water': { kind: 'fluid', name: 'Water', color: '#2c3ef4' },
+        'fluid:oxygen': { kind: 'fluid', name: 'Oxygen', color: '#00799e' },
+        'power:eu': { kind: 'power', name: 'HV Cable', color: '#fff700' },
+      },
+      groups: [
+        group('elec', 'single-block', [4, 4], {
+          count: 4,
+          limits: { x: 4, y: 1, z: null },
+          machine: 'electrolyzer',
+          tier: 'HV',
+        }),
+        group('tank', 'single-block', [12, 4], { count: 1, limits: noLimits, machine: 'tank' }),
+      ],
+      ports: [
+        { id: 'water', dir: 'in', resource: 'fluid:water' },
+        { id: 'h2', dir: 'out', resource: 'fluid:hydrogen' },
+        { id: 'hv', dir: 'in', resource: 'power:eu' },
+        { id: 'o2', dir: 'out', resource: 'fluid:oxygen' },
+      ],
+      links: [
+        { id: 'o', from: { group: 'elec' }, to: { group: 'tank' }, resource: 'item:oxygen' },
+        { id: 'e', from: { group: 'tank' }, to: { group: 'elec' }, resource: 'item:empty' },
+        { id: 'h', from: { group: 'elec' }, to: { port: 'h2' }, resource: 'fluid:hydrogen' },
+        { id: 'w', from: { port: 'water' }, to: { group: 'elec' }, resource: 'fluid:water' },
+        { id: 'p', from: { port: 'hv' }, to: { group: 'elec' }, resource: 'power:eu' },
+        { id: 'ox', from: { group: 'tank' }, to: { port: 'o2' }, resource: 'fluid:oxygen' },
+      ],
+    });
+    const b = createSiteBuilder()(s, {
+      pipes: true,
+      cables: true,
+      routing: { style: 'neat', depth: 3 },
+    });
+    expect(b.warnings).toEqual([]);
+    const elecNets = b.nets.filter((n) => n.terminals.some((t) => t.group === 'elec'));
+    const elecTerminals = elecNets.flatMap((n) => n.terminals.filter((t) => t.group === 'elec'));
+    expect(elecTerminals).toHaveLength(20);
+    for (const n of b.nets) expect(n.route!.connected).toBe(n.route!.total);
+  });
+
   it('raises a group by its elevation: units, hatches, bounds and pipes', () => {
     const groups = (elevation?: number) => [
       group('a', 'electric-blast-furnace', [4, 4], { count: 1 }),

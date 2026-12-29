@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { catalog } from '../data/catalog';
+  import { catalog, multiblockLabel } from '../data/catalog';
   import { t } from '../i18n/en';
   import ResourceIcon from './ResourceIcon.svelte';
   import { fallbackColor, type ImportRow } from '../import/gtnhplanner';
@@ -73,7 +73,8 @@
             <option value="port">{t.importer.port}</option>
             <option value="skip">{t.importer.skip}</option>
             <optgroup label={t.site.groups}>
-              {#each listed(r.node.id) as d (d.id)}<option value={`mb:${d.id}`}>{d.name}</option>{/each}
+              {#each listed(r.node.id) as d (d.id)}<option value={`mb:${d.id}`}>{multiblockLabel(d)}</option
+                >{/each}
             </optgroup>
           </select>
         </td>

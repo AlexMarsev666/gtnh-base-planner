@@ -168,6 +168,7 @@ export function routeSiteNetworks(
     if (t.port) return placedPort.get(t.port)!.faces;
     const h = t.hatch!;
     const pg = groups[groupIndex.get(t.group!)!];
+    if (pg.group.lock?.fixed) return [h.face];
     const single = pg.def && isSingleBlock(pg.def);
     const unit = single ? pg.units.find((u) => u.id === h.unitIds[0]) : undefined;
     const front = unit && pg.def ? controllerFacing(pg.def, unit) : null;
@@ -249,7 +250,13 @@ export function routeSiteNetworks(
   for (const n of routed) {
     const r = n.route!;
     if (r.connected < r.total)
-      warnings.push({ type: 'unrouted', resource: n.resource, connected: r.connected, total: r.total });
+      warnings.push({
+        type: 'unrouted',
+        reason: r.failure,
+        resource: n.resource,
+        connected: r.connected,
+        total: r.total,
+      });
   }
   return { routed, warnings, depthUsed: depth };
 }

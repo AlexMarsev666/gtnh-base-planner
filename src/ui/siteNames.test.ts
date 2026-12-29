@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getMultiblock, multiblockLabel } from '../data/catalog';
 import { t } from '../i18n/en';
 import { emptySite } from '../share/siteCodec';
 import { withGroupAdded, withGroupPatched } from './siteActions';
@@ -19,6 +20,32 @@ describe('site names', () => {
     expect(groupName(labelled, a.id)).toBe('Smelter');
     expect(groupName(labelled, b.id)).toBe(groupName(s, b.id));
     expect(groupName(s, 'nope')).toBe('nope');
+  });
+
+  it('puts the tier in the group name when it has one', () => {
+    let s = withGroupAdded(emptySite(), 'coke-oven', [3, 3]);
+    const id = s.groups[0].id;
+    expect(groupName(s, id)).toBe('Coke Oven (Steam)');
+    s = withGroupPatched(s, id, { label: 'My Ovens' });
+    expect(groupName(s, id)).toBe('My Ovens (Steam)');
+    expect(groupName(withGroupPatched(s, id, { label: 'My Ovens (Steam)' }), id)).toBe('My Ovens (Steam)');
+
+    let ebf = withGroupAdded(emptySite(), 'electric-blast-furnace', [3, 3]);
+    const eid = ebf.groups[0].id;
+    const withSource = (tier: string) => ({
+      ...ebf,
+      groups: ebf.groups.map((g) => (g.id === eid ? { ...g, source: { name: 'Blast', tier } } : g)),
+    });
+    expect(groupName(ebf, eid)).toBe('Electric Blast Furnace');
+    expect(groupName(withSource('EV'), eid)).toBe('Electric Blast Furnace (EV)');
+    expect(groupName(withSource('NONE'), eid)).toBe('Electric Blast Furnace');
+    ebf = withGroupPatched(ebf, eid, { tier: 'HV' });
+    expect(groupName(ebf, eid)).toBe('Electric Blast Furnace (HV)');
+  });
+
+  it('puts the catalog tier in a multiblock name', () => {
+    expect(multiblockLabel(getMultiblock('coke-oven')!)).toBe('Coke Oven (Steam)');
+    expect(multiblockLabel(getMultiblock('electric-blast-furnace')!)).toBe('Electric Blast Furnace');
   });
 
   it('names resources and falls back to the key', () => {

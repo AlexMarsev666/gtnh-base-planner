@@ -1,4 +1,18 @@
 <script lang="ts">
+  import { siteProject } from '../state/projects';
+  import { materials as materialText } from '../i18n/materials';
+
+  import type { FixTarget } from '../model/site/smartFix';
+  import type { SiteWarning } from '../model/site/buildTypes';
+  import { fixes } from '../i18n/fixes';
+  import { reviewText } from '../i18n/review';
+  let fix = $state.raw<FixTarget>();
+  function affected(w: SiteWarning) {
+    if ('group' in w) return w.group;
+    if (w.type === 'overlap') return w.groups[0];
+    if (w.type === 'unrouted')
+      return build?.nets.find((n) => n.resource === w.resource)?.terminals.find((t) => t.group)?.group;
+  }
   import { t } from '../i18n/en';
   import { MAX_CORRIDOR, SITE_MAX_SIZE, SITE_MIN_SIZE } from '../share/siteCodec';
   import {
@@ -99,15 +113,63 @@
   {:else if selectedNet}
     <NetInspector net={selectedNet} />
   {:else}
+    {#if $siteProject.report}
+      {@const report = $siteProject.report}
+      <details data-testid="import-report">
+        <summary>{materialText.report} · {report.groups}</summary>
+        <p>{t.importer.done(report.groups, report.ports, report.links)}</p>
+        {#if report.truncated}<p>{materialText.truncated}</p>{/if}
+        {#each report.events ?? [] as e}
+          {@const available = e.group
+            ? $site.groups.some((g) => g.id === e.group && g.source)
+            : e.port
+              ? $site.ports.some((p) => p.id === e.port && p.resource === e.source)
+              : e.link
+                ? $site.links.some((l) => l.id === e.link && l.resource === e.source)
+                : false}
+          <p>
+            <b>{materialText.events[e.reason]}</b> · {e.source}
+            {e.detail ?? ''}
+            {#if available}<button
+                class="link"
+                onclick={() => {
+                  if (e.group) siteGroup.set(e.group);
+                  else if (e.port) sitePort.set(e.port);
+                  else if (e.link) siteLink.set(e.link);
+                }}>{reviewText.inspect}</button
+              >
+            {:else if e.group || e.port || e.link}{materialText.removed}{/if}
+          </p>
+        {/each}
+      </details>
+    {/if}
     {#if warnings.problems.length || wontForm.length}
       <section>
         <h2>{t.site.problems}</h2>
         <ul class="rows problems" data-testid="site-problem-list">
           {#each warnings.problems as w, i (i)}
-            <li>{t.site.warning(w, groupName, resName)}</li>
+            {@const id = affected(w)}
+            <li>
+              {t.site.warning(w, groupName, resName)}
+              {#if id}<div class="fix-row">
+                  <button class="link" onclick={() => siteGroup.set(id)}>{reviewText.inspect}</button>
+                  <button
+                    class="link"
+                    disabled={$siteBuild.pending || $siteBuild.of !== $site}
+                    onclick={() => (fix = { group: id, problem: w })}>{fixes.name}</button
+                  >
+                </div>{/if}
+            </li>
           {/each}
           {#each wontForm as g (g.id)}
-            <li data-testid="site-wont-form">{t.validity.groupProblem(groupName(g.id), g.n)}</li>
+            <li data-testid="site-wont-form">
+              {t.validity.groupProblem(groupName(g.id), g.n)}
+              <button
+                class="link"
+                disabled={$siteBuild.pending || $siteBuild.of !== $site}
+                onclick={() => (fix = { group: g.id })}>{fixes.name}</button
+              >
+            </li>
           {/each}
         </ul>
       </section>
@@ -210,8 +272,26 @@
     <SiteOutline embedded {onpick} />
   {/if}
 </aside>
+{#if fix}{#await import('./SmartFix.svelte') then modal}<modal.default
+      target={fix}
+      close={() => (fix = undefined)}
+    />{/await}{/if}
 
 <style>
+  .fix-row {
+    display: flex;
+    gap: 14px;
+    margin: 6px 0;
+  }
+  details {
+    margin-top: 16px;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--text);
+  }
   .drawer {
     width: 340px;
   }

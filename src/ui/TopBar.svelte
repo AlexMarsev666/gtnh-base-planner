@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { multiblockLabel } from '../data/catalog';
   import { t } from '../i18n/en';
   import type { MultiblockDef } from '../model/multiblock/types';
   import { plan } from '../state/store';
@@ -38,8 +39,7 @@
       aria-haspopup="dialog"
       onclick={ontogglepicker}
     >
-      <strong class="title">{def?.name ?? $plan.multiblockId}</strong>
-      {#if def?.tier}<span class="tier">{def.tier}</span>{/if}
+      <strong class="title">{def ? multiblockLabel(def) : $plan.multiblockId}</strong>
       <svg class="chevron" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"
         ><path
           d="M1 1l4 4 4-4"
@@ -106,12 +106,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .tier,
   .unverified {
     color: var(--muted);
     white-space: nowrap;
-  }
-  .unverified {
     cursor: help;
   }
   .chevron {

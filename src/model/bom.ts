@@ -4,8 +4,8 @@ import textureManifest from '../render/textures.json';
 import { TIERS, type Tier } from './core/types';
 import type { HatchKind } from './multiblock/types';
 import type { SceneModel } from './render/types';
-import { isCable } from './routing/kinds';
-import { hatchTier, planHatchKeys } from './tiers';
+import { isTiered, materialCounts, type Group } from './materialCounts';
+export { ioClass, hatchCellTiers } from './materialCounts';
 
 const TEXTURES = textureManifest as unknown as TextureManifest;
 
@@ -48,11 +48,13 @@ export interface BomTiers {
 /** What a pipe or cable network carries. */
 export type IoClass = 'item' | 'fluid' | 'steam' | 'energy';
 
-/** One line of the IO list: blocks of pipe or cable of one class. */
+/** One line of the IO list: blocks of pipe or cable of one class (energy cables split by type). */
 export interface IoRow {
   key: string;
   io: IoClass;
   count: number;
+  /** Cable type of an energy row when the nets name it (for example `HV Cable`). */
+  label?: string;
 }
 
 export interface Bom {
@@ -60,17 +62,6 @@ export interface Bom {
   io: IoRow[];
   /** Blocks in `blocks` (pipes and cables are counted apart). */
   totalBlocks: number;
-}
-
-const IO_ORDER: IoClass[] = ['item', 'fluid', 'steam', 'energy'];
-
-/** Class of pipe a hatch kind's network is made of (cables for energy and dynamo). */
-export function ioClass(kind: HatchKind): IoClass | null {
-  if (isCable(kind)) return 'energy';
-  if (kind === 'itemIn' || kind === 'itemOut') return 'item';
-  if (kind === 'fluidIn' || kind === 'fluidOut') return 'fluid';
-  if (kind === 'steamIn') return 'steam';
-  return null;
 }
 
 const WORDS_KEPT_UPPER = new Set(['UV', 'LV', 'MV', 'HV', 'EV', 'IV', 'ZPM', 'UHV', 'UEV', 'PTFE', 'PBI']);
@@ -123,14 +114,6 @@ export function blockLabel(id: string, manifest: TextureManifest = TEXTURES): st
   return registryLabel(id);
 }
 
-/** Whether a block id is a hatch or bus that any voltage tier can stand in for. */
-function isTiered(blockId: string): boolean {
-  // Single-block machines come in every voltage tier as well (a tiered look already names its tier).
-  if (blockId === 'site.singleblock' || (blockId.startsWith('site.machine.') && !blockId.includes('@')))
-    return true;
-  return blockId.startsWith('gt.hatch.') && blockId !== 'gt.hatch.maintenance';
-}
-
 const tierRank = (tier: Tier | undefined): number => (tier ? TIERS.indexOf(tier) + 1 : 0);
 
 /** Blocks of the scene by kind, and the pipes and cables by class. */
@@ -139,59 +122,7 @@ export function requiredBlocks(
   manifest: TextureManifest = TEXTURES,
   tiers?: BomTiers,
 ): Bom {
-  interface Group {
-    blockId: string;
-    tier?: Tier;
-    kind: 'controller' | 'casing' | 'hatch';
-    count: number;
-    baseBlockId?: string;
-    hatchKind?: HatchKind;
-  }
-  // Tier of the hatch in each cell, when tiers are given.
-  const cellTiers = new Map<string, Tier>();
-  if (tiers) {
-    const keys = tiers.hatchKeys ?? planHatchKeys(scene.hatches);
-    scene.hatches.forEach((h, i) => {
-      const key = tiers.keyOf ? tiers.keyOf(h, i) : keys[i];
-      const tier = hatchTier(h.kind, key, tiers.machineTier, tiers.hatchTiers);
-      if (tier) cellTiers.set(h.cell.join(','), tier);
-      else cellTiers.delete(h.cell.join(','));
-    });
-  }
-  const groups = new Map<string, Group>();
-  for (const v of scene.voxels) {
-    // Site ports mark where a resource enters or leaves the site; they are not blocks to build.
-    if (!v.blockId || v.blockId.startsWith('site.port.')) continue;
-    // Only hatches that come in any tier get one (not the maintenance hatch, not steam hatches).
-    const tier =
-      v.kind === 'hatch' && v.hatchKind !== 'steamIn' && isTiered(v.blockId)
-        ? cellTiers.get(v.pos.join(','))
-        : undefined;
-    const groupKey = tier ? `${v.blockId}|${tier}` : v.blockId;
-    const g = groups.get(groupKey);
-    if (g) {
-      g.count++;
-      // A block that is a controller anywhere is listed as one.
-      if (v.kind === 'controller') g.kind = 'controller';
-    } else
-      groups.set(groupKey, {
-        blockId: v.blockId,
-        tier,
-        kind: v.kind,
-        count: 1,
-        baseBlockId: v.baseBlockId,
-        hatchKind: v.hatchKind,
-      });
-  }
-  // The floor of a site: a block per cell but the holes pipes and cables make.
-  if (scene.floor) {
-    const [fw, fd] = scene.floor.size;
-    const count = fw * fd - scene.floor.holes.length;
-    const g = groups.get(scene.floor.blockId);
-    if (g) g.count += count;
-    else groups.set(scene.floor.blockId, { blockId: scene.floor.blockId, kind: 'casing', count });
-  }
-
+  const { groups, io } = materialCounts(scene, tiers);
   // Ids sorted first so rows that merge (same name) keep the smallest id's key.
   const merged = new Map<string, BomRow & { kind: Group['kind'] }>();
   const byId = [...groups.values()].sort(
@@ -226,17 +157,6 @@ export function requiredBlocks(
     (a, b) => rank[a.kind] - rank[b.kind] || b.count - a.count || a.label.localeCompare(b.label),
   );
   const blocks: BomRow[] = sorted.map(({ kind: _kind, ...row }) => row);
-
-  const lengths = new Map<IoClass, number>();
-  for (const net of scene.pipes ?? []) {
-    const cls = ioClass(net.kind);
-    if (cls) lengths.set(cls, (lengths.get(cls) ?? 0) + net.length);
-  }
-  const io: IoRow[] = IO_ORDER.filter((c) => (lengths.get(c) ?? 0) > 0).map((c) => ({
-    key: `io:${c}`,
-    io: c,
-    count: lengths.get(c)!,
-  }));
 
   return { blocks, io, totalBlocks: blocks.reduce((n, r) => n + r.count, 0) };
 }

@@ -23,7 +23,7 @@ npm run format         # Prettier (singleQuote, printWidth 110); CI runs format:
 
 CI (`.github/workflows/ci.yml`) runs, in order: format:check, check, test, `npm audit --omit=dev --audit-level=high`, build, size, e2e.
 
-E2E builds with `E2E_HARNESS=1`, which adds the standalone `renderer-harness.html` / `detailed-harness.html` pages (never deployed); the port is derived from the checkout path so parallel worktrees don't collide. `e2e/screenshots/` holds reference screenshots.
+E2E builds with `E2E_HARNESS=1`, which adds the standalone `renderer-harness.html` / `detailed-harness.html` pages (never deployed); the port is derived from the checkout path so parallel worktrees don't collide. Regular runs write screenshots to `test-results/`. Use `npm run e2e:screenshots` to refresh the references in `e2e/screenshots/`.
 
 ## Architecture
 

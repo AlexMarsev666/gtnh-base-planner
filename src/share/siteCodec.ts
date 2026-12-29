@@ -49,7 +49,10 @@ export function sitesEqual(a: SiteState, b: SiteState): boolean {
 }
 
 export function siteToJson(site: SiteState): string {
-  return `${JSON.stringify(validateSiteState(site), null, 2)}\n`;
+  const json = JSON.stringify(validateSiteState(site), null, 2) + '\n';
+  if (new TextEncoder().encode(json).length > MAX_SITE_FILE_BYTES)
+    throw new PlanFormatError('Site file is too large.');
+  return json;
 }
 
 /** Alias of the one site JSON limit (files, stored copies and decompressed links). */
@@ -61,7 +64,8 @@ export function siteFromJson(text: string): SiteState {
 
 export function siteFromJsonWithReport(text: string): SiteLoad {
   if (typeof text !== 'string') throw new PlanFormatError('Site file is not text.');
-  if (text.length > MAX_SITE_JSON_BYTES) throw new PlanFormatError('Site file is too large.');
+  if (text.length > MAX_SITE_JSON_BYTES || new TextEncoder().encode(text).length > MAX_SITE_JSON_BYTES)
+    throw new PlanFormatError('Site file is too large.');
   let data: unknown;
   try {
     data = JSON.parse(text);

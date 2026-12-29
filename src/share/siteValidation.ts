@@ -1,3 +1,7 @@
+import { placeGroups } from '../model/site/groups';
+import { snapshot } from '../model/site/locks';
+import type { Dir, Vec3 } from '../model/core/types';
+import type { GroupLock } from '../model/site/types';
 import { coilById } from '../data/coils';
 import { isFloorBlock } from '../data/floor';
 import { PLACEHOLDER_ID, getSiteDef, isSingleBlock } from '../data/generic';
@@ -278,6 +282,11 @@ function validateGroup(value: unknown, index: number, replaced: ReplacedGroup[])
     if (tier !== undefined) source.tier = tier;
     group.source = source;
   }
+  const lock = field(obj, 'lock');
+  if (lock !== undefined) {
+    if (!found) throw new PlanFormatError('Locked machine is missing from this catalog.');
+    group.lock = validateLock(lock, group);
+  }
   return group;
 }
 
@@ -347,7 +356,7 @@ export function validateSiteStateWithReport(input: unknown): SiteLoad {
   const obj = expectObject(input, 'Site');
   if (field(obj, 'kind') !== 'site') throw new PlanFormatError('This is not a site file.');
   const v = field(obj, 'v');
-  if (v !== SITE_VERSION)
+  if (v !== SITE_VERSION && v !== 2)
     throw new PlanFormatError(`Unsupported site version ${JSON.stringify(v) ?? 'undefined'}.`);
 
   const resourcesObj = expectObject(field(obj, 'resources'), 'Resources');
@@ -366,6 +375,8 @@ export function validateSiteStateWithReport(input: unknown): SiteLoad {
   const groups = expectArray(field(obj, 'groups'), 'Groups', MAX_GROUPS).map((g, i) =>
     validateGroup(g, i, replaced),
   );
+  const locked = groups.some((g) => g.lock);
+  if ((v === 2) !== locked) throw new PlanFormatError('Unsupported site version or missing group locks.');
   const ports = expectArray(field(obj, 'ports'), 'Ports', MAX_PORTS).map(validatePort);
   const links = expectArray(field(obj, 'links'), 'Links', MAX_LINKS).map(validateLink);
   const groupIds = unique(groups, 'Group');
@@ -412,7 +423,7 @@ export function validateSiteStateWithReport(input: unknown): SiteLoad {
   for (const k of HATCH_KINDS) if (colors[k]) ordered[k] = colors[k];
 
   const site: SiteState = {
-    v: 1,
+    v: locked ? 2 : 1,
     kind: 'site',
     size,
     corridor,
@@ -422,6 +433,17 @@ export function validateSiteStateWithReport(input: unknown): SiteLoad {
     resources,
     colors: ordered,
   };
+  for (const g of groups)
+    if (g.lock) {
+      const p = placeGroups({ ...site, groups: [g] }, new Map(), () => ({}), false, new Map()).groups[0];
+      if (
+        !p.build ||
+        snapshot(p, g.lock.mode).signature !== g.lock.signature ||
+        p.build.size.join() !== g.lock.size.join() ||
+        (g.lock.fixed && p.hatches.length !== g.lock.fixed.faces.length)
+      )
+        throw new PlanFormatError('Incompatible or damaged locked build. Keep the original file.');
+    }
   const name = optionalString(field(obj, 'name'), 'Site name', MAX_NAME);
   if (name !== undefined) site.name = name;
   const routing = field(obj, 'routing');
@@ -445,3 +467,55 @@ export function validateSiteStateWithReport(input: unknown): SiteLoad {
 
 /** Largest seed: any unsigned 32-bit integer. */
 export const MAX_SEED = 0xffffffff;
+
+function validateLock(value: unknown, g: SiteGroup): GroupLock {
+  const obj = expectObject(value, 'Group lock');
+  const mode = field(obj, 'mode');
+  if (mode !== 'built' && mode !== 'layout') throw new PlanFormatError('Invalid lock mode.');
+  const vec = (a: unknown): Vec3 => {
+    const v = expectArray(a, 'Lock position', 3);
+    if (v.length !== 3) throw new PlanFormatError('Invalid lock position.');
+    return [0, 1, 2].map((i) => expectInt(v[i], 'Coordinate', -4096, 4096)) as [number, number, number];
+  };
+  const dir = (d: unknown): Dir => {
+    if (typeof d !== 'string' || !['north', 'south', 'east', 'west', 'up', 'down'].includes(d))
+      throw new PlanFormatError('Invalid locked face.');
+    return d as Dir;
+  };
+  const units = expectArray(obj.units, 'Locked units', g.count).map((item) => {
+    const u = expectObject(item, 'Locked unit');
+    return {
+      id: expectInt(u.id, 'Unit id', 0, 9999),
+      origin: vec(u.origin),
+      rotation: expectInt(u.rotation, 'Rotation', 0, 3) as Rotation,
+      ...(u.variant === undefined ? {} : { variant: expectInt(u.variant, 'Variant', 0, 3) as Rotation }),
+    };
+  });
+  if (!units.length || new Set(units.map((u) => u.id)).size !== units.length)
+    throw new PlanFormatError('Invalid locked units.');
+  const lock: GroupLock = {
+    mode,
+    units,
+    size: vec(obj.size),
+    signature: expectString(obj.signature, 'Lock signature', 2000000),
+  };
+  if (mode === 'built') {
+    const f = expectObject(obj.fixed, 'Built group');
+    if (typeof f.below !== 'boolean') throw new PlanFormatError('Invalid locked routing.');
+    const fixed: NonNullable<GroupLock['fixed']> = {
+      below: f.below,
+      demand: {},
+      toward: {},
+      faces: expectArray(f.faces, 'Locked faces', 100000).map(dir),
+      avoid: expectArray(f.avoid, 'Shared plane', 100000).map(vec),
+    };
+    for (const [k, v] of Object.entries(expectObject(f.toward, 'Directions')))
+      fixed.toward[expectHatchKind(k, 'Kind')] = dir(v);
+    for (const [k, v] of Object.entries(expectObject(f.demand, 'Locked demand')))
+      fixed.demand[expectHatchKind(k, 'Kind')] = expectArray(v, 'Demand', MAX_RESOURCES).map((r) =>
+        expectString(r, 'Resource', MAX_KEY),
+      );
+    lock.fixed = fixed;
+  }
+  return lock;
+}

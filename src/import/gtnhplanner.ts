@@ -41,6 +41,7 @@ import {
   type GtnhNode,
   type GtnhRecipe,
   type GtnhProject,
+  type ImportEvent,
 } from './gtnhplannerParser';
 
 export * from './gtnhplannerParser';
@@ -133,6 +134,7 @@ export interface ImportOptions {
 }
 
 export interface ImportReport {
+  events?: ImportEvent[];
   groups: number;
   ports: number;
   links: number;
@@ -187,6 +189,8 @@ export function buildSiteFromGtnh(
   builder: SiteBuilder = createSiteBuilder(),
 ): { site: SiteState; report: ImportReport } {
   const rows = importRows(project);
+  const events: ImportEvent[] = [...(project.events ?? [])];
+  for (const n of project.nodes) if (!n.enabled) events.push({ source: n.id, reason: 'disabled' });
   const resources: Record<string, ResourceDef> = {};
   let truncated = false;
   let adjusted = project.adjusted;
@@ -201,6 +205,7 @@ export function buildSiteFromGtnh(
     const k = resourceKey(kind, id);
     if (!resources[k]) {
       if (Object.keys(resources).length >= MAX_RESOURCES) {
+        events.push({ reason: 'limit', source: k });
         truncated = true;
         return null;
       }
@@ -228,12 +233,18 @@ export function buildSiteFromGtnh(
   for (const row of rows) {
     const choice = choices.get(row.node.id) ?? row.proposed;
     if (VOID_NAMES.has(row.machine.toLowerCase())) voidNodes.add(row.node.id);
-    if (choice.type === 'port') continue;
+    const source = (row.node.id + ' · ' + row.machine).slice(0, 200);
+    if (choice.type === 'port') {
+      events.push({ source, reason: 'port' });
+      continue;
+    }
     if (choice.type === 'skip' || !row.recipe) {
+      events.push({ source, reason: row.recipe ? 'skip' : 'unknown' });
       skipped++;
       continue;
     }
     if (groups.length >= MAX_GROUPS) {
+      events.push({ source, reason: 'limit' });
       truncated = true;
       continue;
     }
@@ -241,6 +252,7 @@ export function buildSiteFromGtnh(
       choice.type === 'multiblock' ? choice.id : choice.type === 'single' ? SINGLE_BLOCK_ID : PLACEHOLDER_ID;
     const def = getSiteDef(multiblockId);
     if (!def) {
+      events.push({ source, reason: 'unknown' });
       skipped++;
       continue;
     }
@@ -273,6 +285,12 @@ export function buildSiteFromGtnh(
     // a single-block machine. Ignore tags that are not a voltage ("NONE", "Steam") and tiers the machine allows not.
     const tier = row.node.overclockTier ? tierByName(row.node.overclockTier) : undefined;
     if (tier && allowedTiers(def, g.machine).includes(tier)) g.tier = tier;
+    events.push({
+      source,
+      group: id,
+      reason: JSON.stringify(row.proposed) !== JSON.stringify(choice) ? 'replacement' : choice.type,
+      detail: multiblockId + ' × ' + g.count,
+    });
     groups.push(g);
     groupOfNode.set(row.node.id, id);
   }
@@ -285,6 +303,7 @@ export function buildSiteFromGtnh(
     let id = portIds.get(k);
     if (!id) {
       if (ports.length >= MAX_PORTS) {
+        events.push({ source: resource, reason: 'limit' });
         truncated = true;
         return null;
       }
@@ -292,6 +311,7 @@ export function buildSiteFromGtnh(
       const p: SitePort = { id, dir, resource };
       if (isVoid) p.void = true;
       ports.push(p);
+      events.push({ source: resource, reason: 'port', port: id, detail: dir });
       portIds.set(k, id);
     }
     return id;
@@ -305,12 +325,16 @@ export function buildSiteFromGtnh(
     if (existing) {
       if (rate !== undefined) {
         const sum = (existing.rate ?? 0) + rate;
-        if (sum > MAX_RATE) adjusted++;
+        if (sum > MAX_RATE) {
+          adjusted++;
+          events.push({ reason: 'adjusted', source: resource, link: existing.id });
+        }
         existing.rate = Math.min(MAX_RATE, sum);
       }
       return;
     }
     if (linkByKey.size >= MAX_LINKS) {
+      events.push({ reason: 'limit', source: resource });
       truncated = true;
       return;
     }
@@ -328,6 +352,7 @@ export function buildSiteFromGtnh(
   for (const e of project.edges) {
     if (e.resourceKind === 'aspect') {
       aspects++;
+      events.push({ source: e.id, reason: 'aspect', detail: e.resourceId });
       continue;
     }
     if (storageById.has(e.target))
@@ -413,6 +438,7 @@ export function buildSiteFromGtnh(
   return {
     site,
     report: {
+      events,
       groups: groups.length,
       ports: ports.length,
       links: site.links.length,

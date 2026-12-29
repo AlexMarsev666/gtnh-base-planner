@@ -15,10 +15,17 @@ import { groupToward } from './toward';
  * Builds sites. Keeps a per-group cache: moving, rotating or relinking one group only re-packs the groups
  * whose own inputs (multiblock, count, limits, hatches, demand) changed.
  */
-export function createSiteBuilder(): SiteBuilder {
+export interface BuildTiming {
+  packing: number;
+  routing: number;
+  scene: number;
+  total: number;
+}
+export function createSiteBuilder(profile?: (timing: BuildTiming) => void): SiteBuilder {
   const cache: GroupCache = new Map();
 
   return function buildSite(site, opts) {
+    const start = profile ? performance.now() : 0;
     const demand = deriveSiteDemand(site);
     const placed = placeGroups(
       site,
@@ -28,12 +35,15 @@ export function createSiteBuilder(): SiteBuilder {
       cache,
       !opts.keepCache,
     );
+    const packed = profile ? performance.now() : 0;
     const { groups } = placed;
     const occupancy = analyzeOccupancy(site, groups);
     const { ports, warnings: portWarnings } = placeSitePorts(site, groups, occupancy);
     const { nets, hatchNet } = buildSiteNetworks(site, groups, ports);
+    const prepared = profile ? performance.now() : 0;
     const routing = routeSiteNetworks(site, groups, ports, nets, hatchNet, occupancy, opts);
-    return {
+    const routed = profile ? performance.now() : 0;
+    const result: SiteBuild = {
       groups,
       ports,
       nets,
@@ -59,6 +69,16 @@ export function createSiteBuilder(): SiteBuilder {
       notes: placed.notes,
       stats: siteStats(groups, ports, routing.routed, occupancy.sharedBlocks),
     };
+    if (profile) {
+      const end = performance.now();
+      profile({
+        packing: packed - start,
+        routing: routed - prepared,
+        scene: end - routed,
+        total: end - start,
+      });
+    }
+    return result;
   };
 }
 

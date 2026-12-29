@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { site, sitePipes, siteCables } from '../state/site';
+  import { siteBuild, siteBusy } from './sitePipeline';
+  import { updateSite } from './siteActions';
+  import { snapshot, withLock } from '../model/site/locks';
+  import { siteToJson } from '../share/siteCodec';
+  import { notify } from './notices';
   import { t } from '../i18n/en';
   import type { PlacedGroup } from '../model/site/buildTypes';
   import type { SiteGroup } from '../model/site/types';
@@ -14,6 +20,28 @@
   }
   let { group, placed }: Props = $props();
 
+  const ready = $derived(
+    placed?.build &&
+      placed.placement &&
+      $siteBuild.of === $site &&
+      !$siteBuild.pending &&
+      !$siteBusy &&
+      $sitePipes &&
+      $siteCables,
+  );
+  function setLock(value: string) {
+    try {
+      const next = withLock(
+        $site,
+        group.id,
+        value === 'free' ? undefined : snapshot(placed!, value === 'built' ? 'built' : 'layout'),
+      );
+      siteToJson(next);
+      updateSite(() => next);
+    } catch {
+      notify(t.site.lockFailed);
+    }
+  }
   const footprint = $derived(
     placed ? ([placed.max[0] - placed.min[0], placed.max[2] - placed.min[2]] as const) : null,
   );
@@ -34,7 +62,23 @@
         >{t.site.footprint(footprint[0], footprint[1])}</span
       >{/if}
   </p>
-  <div class="placement">
+  <label
+    >{t.site.lock}
+    <select
+      data-testid="group-lock"
+      value={group.lock?.mode ?? 'free'}
+      onchange={(e) => {
+        setLock(e.currentTarget.value);
+        e.currentTarget.value = group.lock?.mode ?? 'free';
+      }}
+    >
+      <option value="free">{t.site.free}</option>
+      <option value="layout" disabled={!ready}>{t.site.layout}</option>
+      <option value="built" disabled={!ready}>{t.site.built}</option>
+    </select></label
+  >
+  {#if !ready}<p class="hint">{t.site.fullBuild}</p>{/if}
+  <fieldset disabled={!!group.lock} class="placement">
     <NudgePad />
     <div class="coords">
       <label class="pair"
@@ -74,12 +118,15 @@
         >
       </div>
     </div>
-  </div>
+  </fieldset>
   <p class="hint">{t.site.placementHint}</p>
 </div>
 
 <style>
   .placement {
+    border: 0;
+    padding: 0;
+    margin: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;

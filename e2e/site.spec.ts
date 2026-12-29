@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { capture, collectErrors, startWithCleanPlan } from './helpers';
 
 const SITE_LINK = readFileSync(join(process.cwd(), 'src/share/fixtures/site.link.txt'), 'utf8').trim();
 
@@ -8,15 +9,6 @@ const FIXTURE = readFileSync(
   join(process.cwd(), 'src/import/__fixtures__/gtnhplanner-titanium.json'),
   'utf8',
 );
-
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
 
 /** A 1×1 transparent PNG: icon requests to gtnhplanner.com are answered locally, tests never use the network. */
 const PIXEL = Buffer.from(
@@ -32,19 +24,17 @@ test.beforeEach(async ({ page }) => {
     iconRequests++;
     return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
   });
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('e2e-cleared')) {
-      localStorage.clear();
-      sessionStorage.setItem('e2e-cleared', '1');
-    }
-  });
+  await startWithCleanPlan(page);
 });
 
 /**
  * Imports the fixture through the dialog. The optimisation that follows an import is switched off unless
  * `optimize`: it swaps the layout a few seconds later, which would make the other tests wait on it.
  */
-async function importFixture(page: Page, viaPanel = false, optimize = false): Promise<void> {
+async function importFixture(
+  page: Page,
+  { viaPanel = false, optimize = false, captureDialog = false } = {},
+): Promise<void> {
   await page.getByTestId('mode-site').click();
   if (viaPanel) {
     await page.getByTestId('site-panel-toggle').click();
@@ -55,7 +45,7 @@ async function importFixture(page: Page, viaPanel = false, optimize = false): Pr
   await page.getByTestId('import-text').fill(FIXTURE);
   await page.getByTestId('import-read').click();
   await expect(page.getByTestId('import-rows').locator('tbody tr')).toHaveCount(8);
-  await page.screenshot({ path: 'e2e/screenshots/site-import-dialog.png' });
+  if (captureDialog) await capture(page, 'site-import-dialog.png');
   const toggle = page.getByTestId('import-optimize');
   await expect(toggle).toBeChecked();
   if (!optimize) await toggle.uncheck();
@@ -89,7 +79,7 @@ test('applies an import row override and keeps routing depth across tab changes'
 test('imports a GTNH Planner chain into a routed site', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
-  await importFixture(page);
+  await importFixture(page, { captureDialog: true });
 
   const stats = page.getByTestId('site-stats');
   await expect(stats).toContainText('6 groups');
@@ -101,7 +91,7 @@ test('imports a GTNH Planner chain into a routed site', async ({ page }) => {
   expect(iconRequests).toBeGreaterThan(0);
   // Let a few flow-arrow frames run before the picture.
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'e2e/screenshots/site-imported.png' });
+  await capture(page, 'site-imported.png');
 
   // Isolate one resource from the legend.
   await page
@@ -112,7 +102,7 @@ test('imports a GTNH Planner chain into a routed site', async ({ page }) => {
     'aria-pressed',
     'true',
   );
-  await page.screenshot({ path: 'e2e/screenshots/site-isolated.png' });
+  await capture(page, 'site-isolated.png');
 
   // Select a group in the panel, move and turn it from the keyboard.
   await page.getByTestId('site-panel-toggle').click();
@@ -159,16 +149,19 @@ test('imports a GTNH Planner chain into a routed site', async ({ page }) => {
   expect(await readWidth()).toBe(width);
   await expect(x).toHaveValue(String(before + 6));
   await panel.getByTestId('site-group-rotate').click();
-  await page.screenshot({ path: 'e2e/screenshots/site-panel.png' });
+  await capture(page, 'site-panel.png');
 
   // Arrange, Optimize and the view chips are in the toolbar over the scene.
   // Arrange puts the chain back in order and everything stays connected.
   await page.getByTestId('site-arrange').click();
   await expect(stats).toContainText(/(\d+)\/\1 connected/);
 
-  // Optimize searches for a tighter layout and keeps it only if the router connects everything.
+  // The titanium machines still have formation issues. Review before changing the layout.
   await page.getByTestId('site-optimize').click();
-  await expect(page.getByText(/Optimized:|nothing changed/)).toBeVisible({ timeout: 60000 });
+  const review = page.getByTestId('review-dialog');
+  await expect(review).toContainText('Remaining problems', { timeout: 60000 });
+  await review.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText(/Optimized:/)).toBeVisible();
   await expect(stats).toContainText(/(\d+)\/\1 connected/);
 
   // Icons can be switched off: colour swatches only.
@@ -189,14 +182,20 @@ test('imports a GTNH Planner chain into a routed site', async ({ page }) => {
 test('optimises the template by itself after an import, once it is shown', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
-  await importFixture(page, false, true);
+  await importFixture(page, { optimize: true });
   const stats = page.getByTestId('site-stats');
   // The plain layout is on screen first ...
   await expect(stats).toContainText('6 groups');
   await expect(stats).toContainText(/(\d+)\/\1 connected/);
-  // ... and the optimised one replaces it, with its own notice and an Undo.
-  const notice = page.getByText(/Optimized:|nothing changed/);
-  await expect(notice).toBeVisible({ timeout: 60000 });
+  // Keep the original import and verify that the report is still available.
+  const before = await savedSite(page);
+  const review = page.getByTestId('review-dialog');
+  await expect(review).toBeVisible({ timeout: 60000 });
+  await review.getByRole('button', { name: 'Keep current layout' }).click();
+  await expect(review).toHaveCount(0);
+  expect(await readSaved(page)).toEqual(before);
+  await page.getByTestId('site-panel-toggle').click();
+  await expect(page.getByTestId('import-report')).toContainText('6');
   await expect(stats).toContainText(/(\d+)\/\1 connected/);
   expect(errors).toEqual([]);
 });
@@ -283,9 +282,9 @@ test('builds a site by hand and switches back to the machine view', async ({ pag
 test('site view on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await importFixture(page, true);
+  await importFixture(page, { viaPanel: true });
   await expect(page.getByTestId('site-stats')).toBeVisible();
-  await page.screenshot({ path: 'e2e/screenshots/site-mobile.png' });
+  await capture(page, 'site-mobile.png');
 });
 
 test('imports into a size of its own and builds on floors what does not fit', async ({ page }) => {
@@ -316,7 +315,7 @@ test('imports into a size of its own and builds on floors what does not fit', as
   await expect(stats).toContainText(/(\d+)\/\1 connected/);
   await expect(page.getByText(/built on \d+ floors/i)).toBeVisible();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: 'e2e/screenshots/site-floors.png' });
+  await capture(page, 'site-floors.png');
   expect(errors).toEqual([]);
 });
 

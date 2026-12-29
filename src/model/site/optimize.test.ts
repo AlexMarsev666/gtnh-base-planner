@@ -77,6 +77,29 @@ function arranged(): SiteState {
 }
 
 describe('optimizeSite', () => {
+  it('keeps the best actual material saving even when annealing ties on clipped costs', () => {
+    const s = arranged(),
+      measure = stub(() => 10);
+    let best = 0,
+      visits = 0;
+    const builder: SiteBuilder = (site, opts) => {
+      const b = measure(site, opts);
+      if (opts.pipes) {
+        b.stats.sharedBlocks = 20 + ++visits;
+        best = Math.max(best, b.stats.sharedBlocks);
+      }
+      return b;
+    };
+    const r = optimizeSite(s, builder, {
+      seeds: 1,
+      iterations: 0,
+      reshape: false,
+      refineSteps: 40,
+      refineRuns: 1,
+    });
+    expect(visits).toBeGreaterThan(2);
+    expect(r.result.shared).toBe(best);
+  });
   it('keeps a layout that routes better than the start, and only then', () => {
     const start = arranged();
     const startKey = JSON.stringify(start.groups.map((g) => g.origin));

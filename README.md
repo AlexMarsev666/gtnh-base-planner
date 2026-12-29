@@ -180,6 +180,23 @@ through; product drains become output ports, trash drains void ports. Thaumcraft
 Odd values in an export do not stop the import: control characters in names are replaced, machine counts are
 clamped and impossible rates are dropped, and the dialog says how many values were adjusted.
 
+### Reviewing and repairing a template
+
+The connection fraction describes routed terminals. Missing hatches, machines that will not form and hidden networks are reported separately. A failed search distinguishes a blocked face, an unreachable route and a grid or work limit. On large sparse sites the router tries a smaller area around all occupied cells and terminals, then expands on failure.
+
+If the initial arrangement does not fit, Optimize keeps the current template and history. When a better layout still has problems, review the comparison before applying it. It lists the deciding criterion, moved groups, remaining issues and changes to the shopping list. The optimizer ranks route length minus shared walls after build problems and failed connections. Several networks can share a junction, so the physical pipe count in Blocks can be lower than the sum of route lengths. After import, keeping the current layout retains the imported template.
+
+Open **Inspector → Problems → Smart Fix** to search for repairs to one issue. The planner tries the selected group first, then nearby groups and finally more space. Suggestions distinguish settings, redistribution and changes that need equipment or materials. The search checks the whole template, including hidden networks. It stops after at most 120 candidate trials or a 12-second time budget checked between trials. If no complete repair was found, partial improvements appear separately. Recipe throughput still needs checking in game. Apply a suggestion as one undoable edit or close the comparison to leave the template unchanged.
+
+### Building and expanding
+
+- Under **Placement**, **Lock placement** protects the position, rotation and arrangement of units. **Already built** also preserves the physical blocks, hatch tiers and final facing directions. Enable both network types and wait for routing before capturing a build. External pipes can still move. Unlock before moving or removing a protected group. A duplicate starts unlocked. Protected templates use file version 2. Removing the last lock restores version 1.
+- In **Blocks**, enter gathered quantities or use the checkbox for a whole row. Extra stock remains available if demand grows again. Review legacy checkmarks before transferring them. Progress and the import report stay local to the project and are omitted from files and share links. A fresh import, file or reset starts separate progress. Undoing a template replacement restores its previous progress.
+- **Blocks → Build by layer** starts at the lowest occupied level. Use the Y selector to step through trenches, floor holes, casings, controller fronts and hatches. Click a block or enter X and Z, then mark the block or the layer installed. Installation marks are separate from gathered stock. Changed positions need review. Escape returns to the 3D view.
+- With nothing selected, expand **Import report** in the inspector to review machine mappings, substitutions, adjusted values and omitted records. Inspect opens the corresponding object while it exists.
+
+For repeatable measurements, set `PERF=1` and run `npx vitest run src/model/site/profile.test.ts src/model/site/sparse.test.ts src/model/site/optimize.test.ts --maxWorkers=1 --reporter=verbose`. The profile records the initial preview, 20 warmed builds, median and p95 timings, sampled array-buffer usage and the optimizer cache.
+
 ## Data model
 
 Each multiblock is one JSON file in [`src/data/multiblocks/`](src/data/multiblocks/), typed as `MultiblockDef` in [`src/model/multiblock/types.ts`](src/model/multiblock/types.ts). Files are picked up at build time; there is no registry to edit.
@@ -320,6 +337,7 @@ npm run dev     # dev server with hot reload
 npm run check   # svelte-check + TypeScript
 npm test        # unit tests (Vitest)
 npm run e2e     # Playwright smoke tests; first run: npx playwright install chromium
+npm run e2e:screenshots  # refresh tracked screenshots in e2e/screenshots/ (normal runs use test-results/)
 npm run build   # texture atlas, then production build into dist/
 npm run format  # Prettier
 ```

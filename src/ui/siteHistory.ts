@@ -1,3 +1,4 @@
+import { followProject } from '../state/projects';
 import { get, writable } from 'svelte/store';
 import { t } from '../i18n/en';
 import type { SiteState } from '../model/site/types';
@@ -70,6 +71,7 @@ export function startSiteHistory(): () => void {
   history.set(emptyHistory());
   current = null;
   const unsub = site.subscribe((next) => {
+    followProject(next);
     const prev = current;
     current = next;
     const key = pendingKey;
