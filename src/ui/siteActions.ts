@@ -173,9 +173,11 @@ export function withGroupPatched(s: SiteState, id: string, patch: GroupPatch): S
       if (size !== undefined) next.size = size;
     }
     if (patch.limits) {
+      delete next.arrangeLimits;
       next.limits = { ...patch.limits };
       next.limitsLocked = true;
     }
+    if (patch.limitsLocked) delete next.arrangeLimits;
     if (patch.limitsLocked === false) delete next.limitsLocked;
     else if (patch.limitsLocked) next.limitsLocked = true;
     if (patch.origin)

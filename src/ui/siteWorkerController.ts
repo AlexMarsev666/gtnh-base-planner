@@ -150,21 +150,23 @@ export function createSiteWorkerController(
     }
   }
 
-  /** The arrangement being done right here, if any (it can only be interrupted from a progress report). */
+  /** The current fallback job, including time between search steps. */
   let localJob: PendingArrange | null = null;
 
-  function arrangeLocally(job: PendingArrange): void {
+  async function arrangeLocally(job: PendingArrange): Promise<void> {
     localJob = job;
     try {
       const onProgress = (p: ArrangeProgress) => events.onProgress?.(p);
       job.resolve(
-        arrangeHere(job.site, job.routing, here(), job.optimize, { onProgress, signal: job.abort.signal }),
+        await arrangeHere(job.site, job.routing, here(), job.optimize, { onProgress, signal: job.abort.signal }),
       );
     } catch (err) {
       job.reject(err instanceof AbortedError ? new JobCancelled('aborted') : asError(err));
     } finally {
-      localJob = null;
-      events.onProgress?.(null);
+      if (localJob === job) {
+        localJob = null;
+        events.onProgress?.(null);
+      }
     }
   }
 
@@ -274,6 +276,7 @@ export function createSiteWorkerController(
 
   return {
     submit(site, opts, pending) {
+      if (localJob && (localJob.site !== site || !sameRouting(localJob.against, routingOf(opts)))) localJob.abort.abort();
       if (workerFailed) {
         events.onBuild(buildHere({ site, opts, pending }));
         return;
@@ -306,6 +309,7 @@ export function createSiteWorkerController(
         const imp: PendingImport = { project, choices, opts, resolve, reject };
         // Builds of the current site are no longer wanted either: the imported site replaces it.
         queued = null;
+        localJob?.abort.abort();
         if (inFlight) stopWorker('import');
         const w = workerFailed ? null : startWorker();
         if (!w) {
@@ -339,6 +343,7 @@ export function createSiteWorkerController(
         };
         // Builds of the current site wait: the arrangement changes it.
         queued = null;
+        localJob?.abort.abort();
         if (inFlight) stopWorker('arrange');
         const w = workerFailed ? null : startWorker();
         events.onProgress?.({ done: 0, total: 0, phase: 'arrange' });

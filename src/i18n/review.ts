@@ -1,12 +1,12 @@
-import type { LayoutScore } from '../model/site/layoutScore';
+import { netBlocks, type LayoutScore } from '../model/site/layoutScore';
 export const reviewText = {
   reason: (a: LayoutScore, b: LayoutScore) =>
     a.problems !== b.problems
       ? 'Fewer build problems'
       : a.unconnected !== b.unconnected
         ? 'More connections'
-        : a.blocks - (a.shared ?? 0) !== b.blocks - (b.shared ?? 0)
-          ? 'Lower material score (route length minus shared walls)'
+        : netBlocks(a) !== netBlocks(b)
+          ? 'Lower routing and material cost'
           : 'Smaller footprint',
   moved: 'Groups moved or repacked',
   materials: 'Shopping list changes',
@@ -20,6 +20,7 @@ export const reviewText = {
     [
       ['Problems', a.problems, b.problems],
       ['Unconnected', a.unconnected, b.unconnected],
+      ['Routing penalty', a.routingPenalty ?? 0, b.routingPenalty ?? 0],
       ['Saved by shared walls', a.shared ?? 0, b.shared ?? 0],
       ['Width + depth', a.span, b.span],
     ]

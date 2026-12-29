@@ -1,7 +1,8 @@
 import { materials, diff } from '../model/site/materials';
 import { arrangeOnFloors } from '../import/gtnhplanner';
-import type { createSiteBuilder } from '../model/site/build';
-import { optimizeSite, type LayoutScore } from '../model/site/optimize';
+import { localFaces, localFootprints, localHeights, localTerminals, type createSiteBuilder } from '../model/site/build';
+import { Layout, DEFAULT_COMPACT } from '../model/site/annealLayout';
+import { optimizeSiteAsync, type LayoutScore } from '../model/site/optimize';
 import type { SiteRouting, SiteState } from '../model/site/types';
 
 import { diagnose, type Diagnosis } from '../model/site/diagnostics';
@@ -48,19 +49,21 @@ export interface Arranged {
   floors: number;
   /** Present when the arrangement was optimised as well (see `optimizeSite`). */
   optimized?: Optimized;
+  rejected?: boolean;
+  routingSummary?: { surface: number; bends: number; unconnected: number };
 }
 
 /**
  * `arrangeOnFloors` with the plain result the worker sends back. With `optimize`, an arrangement that fits
  * is then annealed and the best layout by the router's numbers is kept.
  */
-export function arrangeHere(
+export async function arrangeHere(
   site: SiteState,
   routing: SiteRouting,
   builder: ReturnType<typeof createSiteBuilder>,
   optimize = false,
   { onProgress, signal }: { onProgress?: (p: ArrangeProgress) => void; signal?: AbortSignal } = {},
-): Arranged {
+): Promise<Arranged> {
   // The arrangement and the search build with the same options as the final build of the site.
   const below = belowOf(routing);
   // The arrangement may measure twice (each with its own 0..total), the search has its own too: map them all
@@ -73,7 +76,17 @@ export function arrangeHere(
       last = at;
       onProgress({ done: at, total: PROGRESS_TOTAL, phase });
     });
-  const r = arrangeOnFloors(site, builder, below, {
+  const options = { routing, pipes: true, cables: true };
+  const initial = builder(site, { ...options, pipes: false, cables: false });
+  const sizes = localFootprints(initial);
+  const heights = localHeights(initial);
+  const useCurrent = optimize && new Layout(
+    site, id => sizes.get(id), id => heights.get(id) ?? 1, DEFAULT_COMPACT,
+    undefined, undefined, localTerminals(initial), localFaces(initial),
+  ).allValid();
+  const r = useCurrent
+    ? { site, arranged: { fits: true, needed: site.size, floors: new Set(site.groups.map(g => g.elevation ?? 0)).size } }
+    : arrangeOnFloors(site, builder, below, {
     onProgress: report?.('arrange', 0, optimize ? ARRANGE_SHARE : 1),
     signal,
   });
@@ -83,12 +96,29 @@ export function arrangeHere(
     needed: r.arranged.needed,
     floors: r.arranged.floors,
   };
+  if (!optimize && out.fits) {
+    const before = diagnose(initial);
+    const candidate = builder(out.site, options);
+    const after = diagnose(candidate);
+    if (after.missing > before.missing ||
+        after.formation.some(f => f.n > (before.formation.find(b => b.id === f.id)?.n ?? 0))) {
+      return { ...out, site, rejected: true };
+    }
+    if (routing.style === 'neat') {
+      const stats = candidate.stats.routeStats;
+      out.routingSummary = {
+        surface: stats.surfaceTrunk + stats.surfaceStub,
+        bends: stats.bends,
+        unconnected: after.total - after.connected,
+      };
+    }
+  }
   if (optimize && r.arranged.fits) {
     let comparison: Partial<Optimized> = {};
-    const o = optimizeSite(r.site, builder, {
+    const o = await optimizeSiteAsync(r.site, builder, {
       seed: site.seed,
       // The user's layout must be beaten too, else Optimize changes nothing.
-      baseline: site,
+      baseline: useCurrent ? undefined : site,
       onCompare(a, b) {
         comparison = {
           initial: diagnose(a),

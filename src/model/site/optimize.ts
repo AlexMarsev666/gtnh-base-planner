@@ -1,5 +1,6 @@
 import { getSiteDef, isSingleBlock } from '../../data/generic';
-import { annealGroups, defaultIterations, type AnnealOptions } from './anneal';
+import { finishSearch, runSearch } from './search';
+import { annealSteps, defaultIterations, type AnnealOptions } from './anneal';
 import { localFaces, localFootprints, localHeights, localTerminals } from './build';
 import type { SiteBuild, SiteBuildOptions, SiteBuilder } from './buildTypes';
 import { AbortedError, throttledProgress, throwIfAborted } from './progress';
@@ -139,11 +140,19 @@ function mixSeed(seed: number, stage: number, index: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function optimizeSite(
+export function optimizeSite(site: SiteState, builder: SiteBuilder, opts: OptimizeOptions = {}): OptimizeResult {
+  return finishSearch(optimizeSteps(site, builder, opts));
+}
+
+export function optimizeSiteAsync(site: SiteState, builder: SiteBuilder, opts: OptimizeOptions = {}) {
+  return runSearch(optimizeSteps(site, builder, opts), { signal: opts.signal });
+}
+
+function* optimizeSteps(
   site: SiteState,
   builder: SiteBuilder,
   opts: OptimizeOptions = {},
-): OptimizeResult {
+): Generator<number, OptimizeResult> {
   const below = !!(opts.below ?? opts.buildOptions?.below);
   const now = opts.now ?? (() => performance.now());
   const began = now();
@@ -156,7 +165,7 @@ export function optimizeSite(
   throwIfAborted(signal);
   let result: SiteState = site;
   try {
-    const found = search();
+    const found = yield* search();
     // Back to the ordinary build, which drops the packs the result does not use.
     builder(result, { ...opts.buildOptions, pipes: false, cables: false, below });
     return found;
@@ -167,7 +176,7 @@ export function optimizeSite(
     throw err;
   }
 
-  function search(): OptimizeResult {
+  function* search(): Generator<number, OptimizeResult> {
     // Many layouts of one site are built: keep every pack, then prune once at the end.
     const measured = build(site, false);
     const footprints = localFootprints(measured);
@@ -177,6 +186,7 @@ export function optimizeSite(
     const sizeOf = (id: string) => footprints.get(id);
     const heightOf = (id: string) => heights.get(id) ?? 1;
     const bounds = scoreBounds(site, heightOf);
+    yield 0;
     const shapes =
       opts.reshape === false ? undefined : groupShapes(shapeSite(site), builder, below, { signal });
     throwIfAborted(signal);
@@ -223,7 +233,7 @@ export function optimizeSite(
     };
 
     const start = route(site.groups);
-    const initial = opts.baseline ? build(opts.baseline, true) : bestBuild!;
+    const initial = opts.baseline && opts.baseline !== site ? build(opts.baseline, true) : bestBuild!;
     const baseline = opts.baseline && {
       site: opts.baseline,
       score: scoreBuild(initial),
@@ -240,14 +250,14 @@ export function optimizeSite(
     const seed = opts.seed ?? site.seed ?? 0;
     const candidates: { groups: SiteGroup[]; estimate: number }[] = [];
     for (let k = 1; k <= seeds; k++) {
-      const r = annealGroups(site, sizeOf, {
+      const r = yield* annealSteps(site, sizeOf, {
         seed: mixSeed(seed, 1, k),
         heightOf,
         ends,
         faces,
         shapes: k % 2 === 1 ? shapes : undefined,
         iterations: exploreSteps,
-        budgetMs: Math.max(0, limit - used()),
+        deadline: began + limit,
         now: opts.now,
         signal,
         onProgress: (n) => report?.(done + n, total),
@@ -263,6 +273,7 @@ export function optimizeSite(
         truncated = true;
         break;
       }
+      yield 0;
       consider(c.groups);
     }
     done += ROUTE_WEIGHT * seeds;
@@ -274,14 +285,14 @@ export function optimizeSite(
           truncated = true;
           break;
         }
-        const r = annealGroups({ ...site, groups: best.groups }, sizeOf, {
+        const r = yield* annealSteps({ ...site, groups: best.groups }, sizeOf, {
           seed: mixSeed(seed, 2, run),
           heightOf,
           ends,
           faces,
           shapes: run % 2 === 1 ? shapes : undefined,
           iterations: steps,
-          budgetMs: Math.max(0, limit - used()),
+          deadline: began + limit,
           now: opts.now,
           heat: opts.refineHeat ?? DEFAULT_REFINE_HEAT,
           // Scalar heat may tie on negative net material cost. Keep the exact winner of every visit.
@@ -312,7 +323,15 @@ export function optimizeSite(
     }
     const improved = found || !!baseline;
     if (improved) opts.onCompare?.(initial, bestBuild!);
-    result = found ? { ...site, groups: best.groups } : site;
+    const original = opts.baseline ?? site;
+    result = found ? {
+      ...site,
+      groups: best.groups.map((g, i) => {
+        const previous = original.groups[i];
+        if (limitsKey(g) === limitsKey(previous)) return g;
+        return { ...g, arrangeLimits: { ...(previous.arrangeLimits ?? previous.limits) } };
+      }),
+    } : site;
     return {
       site: result,
       improved,

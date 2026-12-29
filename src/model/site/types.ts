@@ -74,6 +74,8 @@ export interface SiteGroup {
   multiblockId: string;
   count: number;
   limits: PlanLimits;
+  /** User packing preference before automatic repacking. */
+  arrangeLimits?: PlanLimits;
   /** Height / length of a resizable multiblock (see `PlanState.size`). */
   size?: number;
   /**

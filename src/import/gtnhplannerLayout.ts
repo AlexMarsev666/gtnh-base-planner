@@ -223,8 +223,16 @@ export function arrangeOnFloors(
       }),
     };
   };
-  let laid = onFloors(site);
-  let out = site;
+  let out = {
+    ...site,
+    groups: site.groups.map((g) => {
+      if (!g.arrangeLimits || g.lock || g.limitsLocked) return g;
+      const copy = { ...g, limits: g.arrangeLimits };
+      delete copy.arrangeLimits;
+      return copy;
+    }),
+  };
+  let laid = onFloors(out);
   if (!laid.arranged.fits) {
     const gap = Math.max(1, site.corridor);
     const room: [number, number] = [
@@ -240,7 +248,7 @@ export function arrangeOnFloors(
         .map((g) => g.id),
     );
     if (tooBig.size > 0) {
-      out = { ...site, groups: stackGroups(site, builder, below, { only: tooBig, room }) };
+      out = { ...site, groups: stackGroups(out, builder, below, { only: tooBig, room }) };
       laid = onFloors(out);
     }
   }

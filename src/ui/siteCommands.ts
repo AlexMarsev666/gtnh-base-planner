@@ -125,6 +125,10 @@ async function runArrange(
     cancelled();
     return;
   }
+  if (r.rejected || (kind === 'neat' && !r.fits)) {
+    say(r.rejected ? t.site.arrangeRejected : t.site.needs(...r.needed), 8000, 'arrange');
+    return;
+  }
   if (!respectsLocks(s, r.site)) {
     say(t.site.lockHint, 5000, 'arrange');
     return;
@@ -178,7 +182,9 @@ async function runArrange(
     r.fits && r.optimized
       ? optimizedNotice(r.optimized)
       : r.fits
-        ? r.floors > 1
+        ? r.routingSummary
+          ? t.site.neatSummary(r.routingSummary.surface, r.routingSummary.bends, r.routingSummary.unconnected)
+          : r.floors > 1
           ? t.site.arrangedFloors(r.floors)
           : t.site.arranged
         : t.site.needs(r.needed[0], r.needed[1]),

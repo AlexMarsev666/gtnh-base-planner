@@ -13,7 +13,7 @@ export { AbortedError };
  * 2. Layers by longest path: a group sits one column east of everything that feeds it.
  * 3. Within a column, groups are ordered by the barycenter of their neighbours (a few sweeps both ways),
  *    which keeps crossings down.
- * 4. Columns are stacked north to south with `corridor` free blocks between groups and around the
+ * 4. Columns share row bands sized by their tallest footprint, with `corridor` free blocks between rows and around the
  *    edges; the west and east edges keep one more block for the boundary ports. A column that is too deep
  *    for the site is split into several columns. Groups of a column share their west edge and all columns
  *    share their north edge (the chain as a whole is centred), so the result reads as straight rows and
@@ -80,8 +80,9 @@ export function arrangeSite(
   const [w, d] = site.size;
   const gap = site.corridor;
   // One block for the boundary ports, then the corridor.
-  const edge = 1 + Math.max(1, gap);
-  const depth = Math.max(1, d - 2 * Math.max(1, gap));
+  const side = Math.max(1, gap);
+  const edge = 1 + side;
+  const depth = Math.max(1, d - 2 * side);
   const foot = (v: number, r: Rotation): [number, number] => {
     const s = sizeOf(ids[v]) ?? [3, 3];
     return r % 2 === 0 ? s : [s[1], s[0]];
@@ -148,59 +149,58 @@ export function arrangeSite(
     delete copy.elevation;
     return copy;
   });
+  // Every flow column uses the same row bands. Independent centring would stagger groups
+  // of different depths and close the straight corridors between neighbouring columns.
+  const entries = cols.map((c) => {
+    const rots = chooseRotations(c);
+    return c.map((v, i) => ({ v, r: rots[i] }));
+  });
+  const rowHeights: number[] = [];
+  for (const c of entries)
+    c.forEach((e, row) => (rowHeights[row] = Math.max(rowHeights[row] ?? 0, foot(e.v, e.r)[1])));
+  const bands: { start: number; end: number; height: number }[] = [];
+  rowHeights.forEach((height, row) => {
+    const last = bands[bands.length - 1];
+    if (!last || last.height + gap + height > depth) bands.push({ start: row, end: row + 1, height });
+    else {
+      last.end = row + 1;
+      last.height += gap + height;
+    }
+  });
+  const zStart = Math.max(Math.max(1, gap), Math.floor((d - Math.max(0, ...bands.map((b) => b.height))) / 2));
   let x = edge;
   /** Where each group stands on its floor, for the floors' mirroring and heights. */
   const onFloor = new Map<number, { floor: number; x: number; fx: number }>();
-  /** Offset of each group below the top of its column. */
-  const below = new Map<number, number>();
   let floor = 0;
-  let tallest = 0;
-  for (const c of cols) {
-    const rots = chooseRotations(c);
-    // Split into sub-columns that fit the depth.
-    const subs: { v: number; r: Rotation }[][] = [[]];
-    let used = 0;
-    c.forEach((v, i) => {
-      const fz = foot(v, rots[i])[1];
-      const cur = subs[subs.length - 1];
-      if (cur.length > 0 && used + gap + fz > depth) {
-        subs.push([]);
-        used = 0;
-      }
-      subs[subs.length - 1].push({ v, r: rots[i] });
-      used += (subs[subs.length - 1].length > 1 ? gap : 0) + fz;
-    });
-    for (const sub of subs) {
+  let maxZ = 0;
+  for (const column of entries) {
+    for (const band of bands) {
+      const sub = column.slice(band.start, band.end);
+      if (!sub.length) continue;
       const width = Math.max(...sub.map((e) => foot(e.v, e.r)[0]));
-      const height = sub.reduce((s, e) => s + foot(e.v, e.r)[1], 0) + gap * (sub.length - 1);
       // Too wide for what is left of this floor: the next floor starts over from the west edge.
       if (opts.floors && x > edge && x + width + edge > w) {
         floor++;
         x = edge;
       }
-      tallest = Math.max(tallest, height);
-      let dz = 0;
-      for (const e of sub) {
+      let z = zStart;
+      for (const [row, e] of sub.entries()) {
         const [fx, fz] = foot(e.v, e.r);
         out[e.v].rotation = facing(e.v, e.r, floor % 2 === 1);
         // Groups of a column share their west edge.
-        out[e.v].origin = [x, 0];
+        out[e.v].origin = [x, z];
         onFloor.set(e.v, { floor, x, fx });
-        below.set(e.v, dz);
-        dz += fz + gap;
+        maxZ = Math.max(maxZ, z + fz);
+        z += rowHeights[band.start + row] + gap;
       }
       x += width + gap;
     }
   }
   step();
-  // All columns share their north edge: centred in the depth when the tallest fits, else at the corridor.
-  const side = Math.max(1, gap);
-  const top = Math.max(side, Math.floor((d - tallest) / 2));
-  for (const [v, dz] of below) out[v].origin = [out[v].origin[0], top + dz];
   let reach = 0;
   for (const p of onFloor.values()) reach = Math.max(reach, p.x + p.fx);
   const neededW = cols.length ? (opts.floors && floor > 0 ? reach + edge : x - gap + edge) : 0;
-  const neededD = cols.length ? tallest + 2 * side : 0;
+  const neededD = cols.length ? maxZ + Math.max(1, gap) : 0;
   if (opts.floors && floor > 0) {
     const { heightOf } = opts.floors;
     // Every second floor runs the other way: its x mirrored within the width of the widest floor.

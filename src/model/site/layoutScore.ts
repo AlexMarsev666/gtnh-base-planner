@@ -1,3 +1,4 @@
+import { SURFACE_PENALTY, TRENCH_COST } from './routerSearch';
 import { groupErrorCount } from './diagnostics';
 import { FLOOR_CLEARANCE } from './arrange';
 import type { SiteBuild } from './buildTypes';
@@ -10,6 +11,7 @@ export interface LayoutScore {
   blocks: number;
   /** Structure blocks that walls shared between groups save (`SiteStats.sharedBlocks`). */
   shared?: number;
+  routingPenalty?: number;
   span: number;
 }
 
@@ -24,7 +26,13 @@ export function scoreBuild(build: SiteBuild): LayoutScore {
     z0 = Math.min(z0, pg.min[2]);
     z1 = Math.max(z1, pg.max[2]);
   }
+  const routes = build.stats.routeStats;
+  const routingPenalty = build.routing?.style === 'neat' && routes
+    ? SURFACE_PENALTY * routes.surfaceTrunk + 8 * routes.bends +
+      routes.underground.reduce((cost, count, level) => cost + TRENCH_COST * level * count, 0)
+    : 0;
   return {
+    ...(routingPenalty ? { routingPenalty } : {}),
     // Unrouted nets are counted by `unconnected`, terminal by terminal; `problems` are the rest.
     problems:
       build.warnings.filter((w) => w.type !== 'unrouted' && w.type !== 'powerUnknownTier').length +
@@ -37,7 +45,7 @@ export function scoreBuild(build: SiteBuild): LayoutScore {
 }
 
 /** Pipe and cable blocks less the structure blocks shared walls save: what the ranking counts. */
-const netBlocks = (s: LayoutScore) => s.blocks - (s.shared ?? 0);
+export const netBlocks = (s: LayoutScore) => s.blocks + (s.routingPenalty ?? 0) - (s.shared ?? 0);
 
 /** Whether `a` is strictly better than `b`. */
 export function better(a: LayoutScore, b: LayoutScore): boolean {
@@ -63,7 +71,7 @@ const MAX_UNCONNECTED = 1e4;
 export function scoreBounds(site: SiteState, heightOf: (id: string) => number): ScoreBounds {
   const [w, d] = site.size;
   const top = site.groups.reduce((t, g) => Math.max(t, (g.elevation ?? 0) + heightOf(g.id)), 0);
-  return { unconnected: MAX_UNCONNECTED, blocks: w * d * (top + FLOOR_CLEARANCE + 4), span: w + d + 1 };
+  return { unconnected: MAX_UNCONNECTED, blocks: w * d * (top + FLOOR_CLEARANCE + 4) * (site.routing?.style === 'neat' ? 16 : 1), span: w + d + 1 };
 }
 
 /**

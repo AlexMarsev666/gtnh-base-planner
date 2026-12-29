@@ -26,10 +26,13 @@ export function throttledProgress(
   if (!report) return undefined;
   const gap = 1000 / PROGRESS_PER_SECOND;
   let last = -Infinity;
+  let previous = -1;
   return (done, total) => {
+    if (done <= previous) return;
     const t = now();
     if (done < total && t - last < gap) return;
     last = t;
+    previous = done;
     report(done, total);
   };
 }

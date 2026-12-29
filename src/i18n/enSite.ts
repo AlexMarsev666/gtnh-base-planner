@@ -33,6 +33,9 @@ export const site = {
     `Blocks, ${min} to ${max}. The template grows when a group is moved past an edge. Corridor: free blocks between groups.`,
   arrange: 'Arrange',
   arranged: 'Arranged along the flow.',
+  arrangeRejected: 'The new layout would add machine problems. The template is unchanged.',
+  neatSummary: (surface: number, bends: number, unconnected: number) =>
+    `Neat routing · ${surface} surface blocks · ${bends} bends · ${unconnected} unconnected terminals`,
   arranging: 'Arranging…',
   optimizingPhase: 'Optimizing…',
   arrangeCancel: 'Cancel',

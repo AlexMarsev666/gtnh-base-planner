@@ -227,6 +227,15 @@ function validateGroup(value: unknown, index: number, replaced: ReplacedGroup[])
     const e = expectInt(elevation, `${what} elevation`, 0, SITE_MAX_ELEVATION);
     if (e > 0) group.elevation = e;
   }
+  const saved = field(obj, 'arrangeLimits');
+  if (saved !== undefined) {
+    const original = expectObject(saved, `${what} arrangement limits`);
+    group.arrangeLimits = {
+      x: expectLimit(field(original, 'x'), `${what} arrangement limit X`),
+      y: expectLimit(field(original, 'y'), `${what} arrangement limit Y`),
+      z: expectLimit(field(original, 'z'), `${what} arrangement limit Z`),
+    };
+  }
   if (field(obj, 'limitsLocked') === true) group.limitsLocked = true;
   const tier = field(obj, 'tier');
   if (tier !== undefined && tier !== null) group.tier = expectTier(tier, `${what} tier`);

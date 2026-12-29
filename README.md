@@ -109,8 +109,9 @@ The planner checks layout rules for the transcribed structure only. It is not a 
    ADD TO TEMPLATE copies the current plan into the template as a group.
 3. ARRANGE (in the toolbar over the scene) lays the groups out west to east along the flow, turning each so its input hatches face upstream and its output
    hatches downstream (OPTIMIZE turns groups too, by where their hatches are). NEAT does that and switches to neat routing, at least
-   one layer under the ground, as one undo step (the layout and the routing come back together). OPTIMIZE arranges,
-   then searches for a tighter layout with shorter pipes in the background: simulated annealing on a cheap length
+   one layer under the ground, as one undo step (the layout and the routing come back together). OPTIMIZE starts
+   from the current layout when it fits the placement rules. Otherwise it tries arranging first. It searches
+   for a tighter layout with shorter pipes in the background: simulated annealing on a cheap length
    estimate finds candidates, then a second pass judges every step by the real router. It may also pack a group of
    several units another way (rows or layers, which sets the group's limits), and says how many it changed. It can also stand
    two groups flush, sharing one wall, when their facing walls are the same casing (no hatch is placed in such a wall, and a
@@ -185,7 +186,7 @@ clamped and impossible rates are dropped, and the dialog says how many values we
 
 The connection fraction describes routed terminals. Missing hatches, machines that will not form and hidden networks are reported separately. A failed search distinguishes a blocked face, an unreachable route and a grid or work limit. On large sparse sites the router tries a smaller area around all occupied cells and terminals, then expands on failure.
 
-If the initial arrangement does not fit, Optimize keeps the current template and history. When a better layout still has problems, review the comparison before applying it. It lists the deciding criterion, moved groups, remaining issues and changes to the shopping list. The optimizer ranks route length minus shared walls after build problems and failed connections. Several networks can share a junction, so the physical pipe count in Blocks can be lower than the sum of route lengths. After import, keeping the current layout retains the imported template.
+If the initial arrangement does not fit, Optimize keeps the current template and history. When a better layout still has problems, review the comparison before applying it. It lists the deciding criterion, moved groups, remaining issues and changes to the shopping list. The optimizer ranks route length minus shared walls after build problems and failed connections. Neat also penalizes surface trunks, bends and deeper runs. Automatic repacking saves the original limits for the next Arrange. Several networks can share a junction, so the physical pipe count in Blocks can be lower than the sum of route lengths. After import, keeping the current layout retains the imported template.
 
 Open **Inspector → Problems → Smart Fix** to search for repairs to one issue. The planner tries the selected group first, then nearby groups and finally more space. Suggestions distinguish settings, redistribution and changes that need equipment or materials. The search checks the whole template, including hidden networks. It stops after at most 120 candidate trials or a 12-second time budget checked between trials. If no complete repair was found, partial improvements appear separately. Recipe throughput still needs checking in game. Apply a suggestion as one undoable edit or close the comparison to leave the template unchanged.
 

@@ -287,6 +287,8 @@ describe('optimizeSite with repacking', () => {
       (g, i) => JSON.stringify(g.limits) !== JSON.stringify(site.groups[i].limits),
     );
     expect(r.reshaped).toBe(changed.length);
+    for (const g of changed)
+      expect(g.arrangeLimits).toEqual(site.groups.find((original) => original.id === g.id)!.limits);
   });
 
   it('never changes the limits of a locked group, but still repacks the others', () => {
