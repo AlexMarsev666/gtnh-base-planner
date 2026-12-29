@@ -34,6 +34,38 @@ export function splitWarnings(warnings: readonly SiteWarning[]) {
     info: warnings.filter((w) => w.type === 'powerUnknownTier'),
   };
 }
+/** Reject an exchange of one group's working connections or structure for improvements elsewhere. */
+export function addsLayoutProblems(before: SiteBuild, after: SiteBuild): boolean {
+  if (after.stats.terminals - after.stats.connected > before.stats.terminals - before.stats.connected)
+    return true;
+  const errors = new Map(before.groups.map((g) => [g.group.id, groupErrorCount(g)]));
+  if (after.groups.some((g) => groupErrorCount(g) > (errors.get(g.group.id) ?? 0))) return true;
+  const remaining = new Map<string, number>();
+  for (const [build, sign] of [
+    [before, 1],
+    [after, -1],
+  ] as const) {
+    for (const warning of build.warnings) {
+      if (warning.type === 'unrouted' || warning.type === 'powerUnknownTier') continue;
+      const weight =
+        warning.type === 'missing'
+          ? warning.units
+          : warning.type === 'unplaced'
+            ? warning.count
+            : warning.type === 'fewer'
+              ? warning.requested - warning.placed
+              : 1;
+      const key = JSON.stringify(warning, (name, value) =>
+        ['units', 'count', 'placed'].includes(name) ? undefined : value,
+      );
+      const balance = (remaining.get(key) ?? 0) + sign * weight;
+      if (balance < 0) return true;
+      remaining.set(key, balance);
+    }
+  }
+  return false;
+}
+
 export function diagnose(b: SiteBuild) {
   const { problems } = splitWarnings(b.warnings);
   const formation = b.groups.flatMap((g) => {

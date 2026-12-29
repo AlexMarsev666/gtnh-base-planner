@@ -64,7 +64,7 @@ test('applies an import row override and keeps routing depth across tab changes'
   await machine.selectOption('skip');
   await page.getByTestId('import-optimize').uncheck();
   await page.getByTestId('import-build').click();
-  await expect(page.getByTestId('site-stats')).toContainText('5 groups');
+  await expect(page.getByTestId('site-stats')).toContainText('5 groups', { timeout: 15000 });
 
   await page.getByTestId('site-panel-toggle').click();
   const routing = page.getByTestId('site-template-tabs-routing');

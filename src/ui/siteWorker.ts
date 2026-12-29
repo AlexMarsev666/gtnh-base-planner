@@ -97,8 +97,8 @@ function handle(req: SiteWorkerRequest | MachineWorkerRequest): void {
     if (req.type === 'arrange') {
       const onProgress = (progress: ArrangeProgress) => post({ id: req.id, progress });
       void arrangeHere(req.site, req.routing, buildSite, req.optimize, { onProgress }).then(
-        arranged => post({ id: req.id, arranged }),
-        err => post({ id: req.id, error: message(err) }),
+        (arranged) => post({ id: req.id, arranged }),
+        (err) => post({ id: req.id, error: message(err) }),
       );
       return;
     }

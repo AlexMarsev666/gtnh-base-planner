@@ -324,7 +324,10 @@ export function* annealSteps(
     if (opts.evaluate || done % 1024 === 0) yield done / iterations;
     // A step judged by `evaluate` can take tens of milliseconds: read the clock every time then.
     if (done % 64 === 0 || opts.evaluate) {
-      if (expired()) { truncated = true; break; }
+      if (expired()) {
+        truncated = true;
+        break;
+      }
       throwIfAborted(opts.signal);
       opts.onProgress?.(done, iterations);
     }

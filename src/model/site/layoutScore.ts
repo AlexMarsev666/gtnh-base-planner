@@ -27,10 +27,12 @@ export function scoreBuild(build: SiteBuild): LayoutScore {
     z1 = Math.max(z1, pg.max[2]);
   }
   const routes = build.stats.routeStats;
-  const routingPenalty = build.routing?.style === 'neat' && routes
-    ? SURFACE_PENALTY * routes.surfaceTrunk + 8 * routes.bends +
-      routes.underground.reduce((cost, count, level) => cost + TRENCH_COST * level * count, 0)
-    : 0;
+  const routingPenalty =
+    build.routing?.style === 'neat' && routes
+      ? SURFACE_PENALTY * routes.surfaceTrunk +
+        8 * routes.bends +
+        routes.underground.reduce((cost, count, level) => cost + TRENCH_COST * level * count, 0)
+      : 0;
   return {
     ...(routingPenalty ? { routingPenalty } : {}),
     // Unrouted nets are counted by `unconnected`, terminal by terminal; `problems` are the rest.
@@ -71,7 +73,11 @@ const MAX_UNCONNECTED = 1e4;
 export function scoreBounds(site: SiteState, heightOf: (id: string) => number): ScoreBounds {
   const [w, d] = site.size;
   const top = site.groups.reduce((t, g) => Math.max(t, (g.elevation ?? 0) + heightOf(g.id)), 0);
-  return { unconnected: MAX_UNCONNECTED, blocks: w * d * (top + FLOOR_CLEARANCE + 4) * (site.routing?.style === 'neat' ? 16 : 1), span: w + d + 1 };
+  return {
+    unconnected: MAX_UNCONNECTED,
+    blocks: w * d * (top + FLOOR_CLEARANCE + 4) * (site.routing?.style === 'neat' ? 16 : 1),
+    span: w + d + 1,
+  };
 }
 
 /**

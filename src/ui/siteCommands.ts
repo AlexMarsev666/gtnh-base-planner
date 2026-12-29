@@ -185,8 +185,8 @@ async function runArrange(
         ? r.routingSummary
           ? t.site.neatSummary(r.routingSummary.surface, r.routingSummary.bends, r.routingSummary.unconnected)
           : r.floors > 1
-          ? t.site.arrangedFloors(r.floors)
-          : t.site.arranged
+            ? t.site.arrangedFloors(r.floors)
+            : t.site.arranged
         : t.site.needs(r.needed[0], r.needed[1]),
     r.fits ? 6000 : 8000,
     'arrange',

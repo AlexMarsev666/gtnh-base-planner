@@ -1,11 +1,17 @@
 import { materials, diff } from '../model/site/materials';
 import { arrangeOnFloors } from '../import/gtnhplanner';
-import { localFaces, localFootprints, localHeights, localTerminals, type createSiteBuilder } from '../model/site/build';
+import {
+  localFaces,
+  localFootprints,
+  localHeights,
+  localTerminals,
+  type createSiteBuilder,
+} from '../model/site/build';
 import { Layout, DEFAULT_COMPACT } from '../model/site/annealLayout';
 import { optimizeSiteAsync, type LayoutScore } from '../model/site/optimize';
 import type { SiteRouting, SiteState } from '../model/site/types';
 
-import { diagnose, type Diagnosis } from '../model/site/diagnostics';
+import { addsLayoutProblems, diagnose, type Diagnosis } from '../model/site/diagnostics';
 /** The original and winning routed builds, summarized for the comparison dialog. */
 export interface Optimized {
   diagnosis?: Diagnosis;
@@ -80,16 +86,31 @@ export async function arrangeHere(
   const initial = builder(site, { ...options, pipes: false, cables: false });
   const sizes = localFootprints(initial);
   const heights = localHeights(initial);
-  const useCurrent = optimize && new Layout(
-    site, id => sizes.get(id), id => heights.get(id) ?? 1, DEFAULT_COMPACT,
-    undefined, undefined, localTerminals(initial), localFaces(initial),
-  ).allValid();
+  const useCurrent =
+    optimize &&
+    new Layout(
+      site,
+      (id) => sizes.get(id),
+      (id) => heights.get(id) ?? 1,
+      DEFAULT_COMPACT,
+      undefined,
+      undefined,
+      localTerminals(initial),
+      localFaces(initial),
+    ).allValid();
   const r = useCurrent
-    ? { site, arranged: { fits: true, needed: site.size, floors: new Set(site.groups.map(g => g.elevation ?? 0)).size } }
+    ? {
+        site,
+        arranged: {
+          fits: true,
+          needed: site.size,
+          floors: new Set(site.groups.map((g) => g.elevation ?? 0)).size,
+        },
+      }
     : arrangeOnFloors(site, builder, below, {
-    onProgress: report?.('arrange', 0, optimize ? ARRANGE_SHARE : 1),
-    signal,
-  });
+        onProgress: report?.('arrange', 0, optimize ? ARRANGE_SHARE : 1),
+        signal,
+      });
   const out: Arranged = {
     site: optimize && !r.arranged.fits ? site : r.site,
     fits: r.arranged.fits,
@@ -97,11 +118,10 @@ export async function arrangeHere(
     floors: r.arranged.floors,
   };
   if (!optimize && out.fits) {
-    const before = diagnose(initial);
+    const before = builder(site, options);
     const candidate = builder(out.site, options);
     const after = diagnose(candidate);
-    if (after.missing > before.missing ||
-        after.formation.some(f => f.n > (before.formation.find(b => b.id === f.id)?.n ?? 0))) {
+    if (addsLayoutProblems(before, candidate)) {
       return { ...out, site, rejected: true };
     }
     if (routing.style === 'neat') {

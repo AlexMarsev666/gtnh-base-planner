@@ -147,7 +147,9 @@ describe('validateSiteState', () => {
     const data = sample();
     data.groups[0].arrangeLimits = { x: 2, y: 1, z: null };
     expect(siteFromJson(siteToJson(data)).groups[0].arrangeLimits).toEqual(data.groups[0].arrangeLimits);
-    expect((await decodeSite(await encodeSite(data))).groups[0].arrangeLimits).toEqual(data.groups[0].arrangeLimits);
+    expect((await decodeSite(await encodeSite(data))).groups[0].arrangeLimits).toEqual(
+      data.groups[0].arrangeLimits,
+    );
   });
 
   it('keeps a group’s locked limits through JSON and links, and ignores anything but true', async () => {

@@ -158,7 +158,10 @@ export function createSiteWorkerController(
     try {
       const onProgress = (p: ArrangeProgress) => events.onProgress?.(p);
       job.resolve(
-        await arrangeHere(job.site, job.routing, here(), job.optimize, { onProgress, signal: job.abort.signal }),
+        await arrangeHere(job.site, job.routing, here(), job.optimize, {
+          onProgress,
+          signal: job.abort.signal,
+        }),
       );
     } catch (err) {
       job.reject(err instanceof AbortedError ? new JobCancelled('aborted') : asError(err));
@@ -276,7 +279,8 @@ export function createSiteWorkerController(
 
   return {
     submit(site, opts, pending) {
-      if (localJob && (localJob.site !== site || !sameRouting(localJob.against, routingOf(opts)))) localJob.abort.abort();
+      if (localJob && (localJob.site !== site || !sameRouting(localJob.against, routingOf(opts))))
+        localJob.abort.abort();
       if (workerFailed) {
         events.onBuild(buildHere({ site, opts, pending }));
         return;

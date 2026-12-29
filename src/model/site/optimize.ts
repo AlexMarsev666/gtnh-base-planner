@@ -1,4 +1,5 @@
 import { getSiteDef, isSingleBlock } from '../../data/generic';
+import { addsLayoutProblems } from './diagnostics';
 import { finishSearch, runSearch } from './search';
 import { annealSteps, defaultIterations, type AnnealOptions } from './anneal';
 import { localFaces, localFootprints, localHeights, localTerminals } from './build';
@@ -140,7 +141,11 @@ function mixSeed(seed: number, stage: number, index: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function optimizeSite(site: SiteState, builder: SiteBuilder, opts: OptimizeOptions = {}): OptimizeResult {
+export function optimizeSite(
+  site: SiteState,
+  builder: SiteBuilder,
+  opts: OptimizeOptions = {},
+): OptimizeResult {
   return finishSearch(optimizeSteps(site, builder, opts));
 }
 
@@ -185,7 +190,7 @@ function* optimizeSteps(
     const faces = localFaces(measured);
     const sizeOf = (id: string) => footprints.get(id);
     const heightOf = (id: string) => heights.get(id) ?? 1;
-    const bounds = scoreBounds(site, heightOf);
+    const bounds = scoreBounds({ ...site, routing: opts.buildOptions?.routing ?? site.routing }, heightOf);
     yield 0;
     const shapes =
       opts.reshape === false ? undefined : groupShapes(shapeSite(site), builder, below, { signal });
@@ -213,6 +218,7 @@ function* optimizeSteps(
     /** The router's verdict on a layout, remembered: the annealer comes back to the same layouts often. */
     const scores = new Map<string, LayoutScore>();
     let hits = 0;
+    let originalBuild = opts.baseline ? build(opts.baseline, true) : undefined;
     let bestBuild: SiteBuild | undefined;
     let bestScore: LayoutScore | undefined;
     const route = (groups: SiteGroup[]): LayoutScore => {
@@ -223,6 +229,10 @@ function* optimizeSteps(
         throwIfAborted(signal);
         const built = build({ ...site, groups }, true);
         score = scoreBuild(built);
+        originalBuild ??= built;
+        if (addsLayoutProblems(originalBuild, built)) {
+          score = { ...score, problems: Number.MAX_SAFE_INTEGER };
+        }
         if (!bestScore || better(score, bestScore)) {
           bestScore = score;
           bestBuild = built;
@@ -233,7 +243,7 @@ function* optimizeSteps(
     };
 
     const start = route(site.groups);
-    const initial = opts.baseline && opts.baseline !== site ? build(opts.baseline, true) : bestBuild!;
+    const initial = originalBuild!;
     const baseline = opts.baseline && {
       site: opts.baseline,
       score: scoreBuild(initial),
@@ -324,21 +334,32 @@ function* optimizeSteps(
     const improved = found || !!baseline;
     if (improved) opts.onCompare?.(initial, bestBuild!);
     const original = opts.baseline ?? site;
-    result = found ? {
-      ...site,
-      groups: best.groups.map((g, i) => {
-        const previous = original.groups[i];
-        if (limitsKey(g) === limitsKey(previous)) return g;
-        return { ...g, arrangeLimits: { ...(previous.arrangeLimits ?? previous.limits) } };
-      }),
-    } : site;
+    result =
+      found || (improved && site.groups.some((g, i) => limitsKey(g) !== limitsKey(original.groups[i])))
+        ? {
+            ...site,
+            groups: best.groups.map((g, i) => {
+              const previous = original.groups[i];
+              if (limitsKey(g) === limitsKey(previous)) return g;
+              if (
+                previous.arrangeLimits &&
+                limitsKey(g) === limitsKey({ ...g, limits: previous.arrangeLimits })
+              ) {
+                const copy = { ...g };
+                delete copy.arrangeLimits;
+                return copy;
+              }
+              return { ...g, arrangeLimits: { ...(previous.arrangeLimits ?? previous.limits) } };
+            }),
+          }
+        : site;
     return {
       site: result,
       improved,
       start: baseline?.score ?? start,
       result: best.score,
       tried: scores.size - 1,
-      reshaped: found ? best.groups.filter((g, i) => limitsKey(g) !== limitsKey(site.groups[i])).length : 0,
+      reshaped: best.groups.filter((g, i) => limitsKey(g) !== limitsKey(original.groups[i])).length,
       truncated,
     };
   }

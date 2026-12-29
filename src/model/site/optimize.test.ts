@@ -7,6 +7,7 @@ import {
   better,
   exploreIterations,
   optimizeSite,
+  optimizeSiteAsync,
   refineStepsFor,
   scoreBuild,
   scoreBounds,
@@ -77,6 +78,13 @@ function arranged(): SiteState {
 }
 
 describe('optimizeSite', () => {
+  it('uses the same search in a worker and in the cooperative fallback', async () => {
+    const site = arranged();
+    const builder = stub((s) => s.groups.reduce((n, g) => n + g.origin[0], 0));
+    const opts = { now: () => 0, iterations: 200, seeds: 2, refineSteps: 10 };
+    expect(await optimizeSiteAsync(site, builder, opts)).toEqual(optimizeSite(site, builder, opts));
+  });
+
   it('keeps the best actual material saving even when annealing ties on clipped costs', () => {
     const s = arranged(),
       measure = stub(() => 10);
@@ -324,6 +332,15 @@ describe('optimizeSite with repacking', () => {
 });
 
 describe('scoreBuild', () => {
+  it('penalizes surface trunks, bends and deeper runs only in neat routing', () => {
+    const b = stub(() => 10)(arranged(), { pipes: true, cables: true });
+    b.stats.routeStats = { length: 10, surfaceStub: 1, surfaceTrunk: 2, bends: 1, underground: [4, 3] };
+    b.routing = { style: 'neat', depth: 2, depthUsed: 2 };
+    expect(scoreBuild(b).routingPenalty).toBe(19);
+    b.routing.style = 'classic';
+    expect(scoreBuild(b).routingPenalty).toBeUndefined();
+  });
+
   it('counts unrouted nets as unconnected terminals, not as problems', () => {
     const build = {
       groups: [{ min: [0, 0, 0], max: [5, 5, 5] }],
