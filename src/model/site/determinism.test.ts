@@ -52,9 +52,59 @@ describe('deterministic commands and iteration schedules', () => {
   it('scales fixed quotas and the safety ceiling with plan size', () => {
     const small = pair();
     const large = { ...small, groups: Array.from({ length: 27 }, () => small.groups[0]) };
-    expect(optimizationBudget(small)).toEqual({ iterations: 6000, refineSteps: 20, budgetMs: 10000 });
-    expect(optimizationBudget(large)).toEqual({ iterations: 43500, refineSteps: 96, budgetMs: 27250 });
+    expect(optimizationBudget(small)).toEqual({
+      iterations: 6000,
+      refineSteps: 20,
+      evaluations: 96,
+      budgetMs: 10000,
+    });
+    expect(optimizationBudget(large)).toEqual({
+      iterations: 43500,
+      refineSteps: 96,
+      evaluations: 42,
+      budgetMs: 27250,
+    });
   });
+
+  for (const mode of ['compact', 'neat'] as const)
+    it(`${mode}: a large plan completes its routing quota before slow evaluations exhaust the deadline`, () => {
+      const source = pair();
+      source.size = [72, 30];
+      source.routing = { mode, depth: 3 };
+      source.groups = Array.from({ length: 27 }, (_, i) => ({
+        ...source.groups[0],
+        id: `g${i}`,
+        origin: [4 + (i % 9) * 7, 4 + Math.floor(i / 9) * 7] as [number, number],
+      }));
+      source.links = source.groups.slice(1).map((g, i) => ({
+        id: `l${i}`,
+        resource: 'ore',
+        from: { group: `g${i}` },
+        to: { group: g.id },
+      }));
+      const run = (pace: number) => {
+        let time = 0;
+        const base = fake(() => {
+          time += pace;
+        });
+        const builder: SiteBuilder = (s, opts) => {
+          const built = base(s, opts);
+          if (mode === 'neat') {
+            built.stats.surfaceBlocks = built.stats.pipeBlocks;
+            built.stats.bends = 0;
+          }
+          return built;
+        };
+        return optimizeSite(source, builder, { now: () => time });
+      };
+      const fast = run(1),
+        slow = run(1000);
+      expect(slow.stopped).toBeUndefined();
+      expect(slow.tried).toBe(optimizationBudget(source).evaluations);
+      expect(slow.improved).toBe(true);
+      expect(slow).toEqual(fast);
+      expect(better(slow.start, slow.result)).toBe(false);
+    });
 
   for (const mode of ['compact', 'neat'] as const) {
     it(`${mode}: synchronous and cooperative search give identical results from the user layout`, async () => {

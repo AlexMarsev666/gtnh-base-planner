@@ -87,8 +87,9 @@ describe('optimizeSite', () => {
         now: () => 0,
         iterations: 200,
         refineSteps: 12,
+        evaluations: 2,
       });
-      expect(result.tried).toBeGreaterThan(0);
+      expect(result.tried).toBe(2);
       expect(result.improved).toBe(false);
       expect(result.site).toBe(source);
       expect(result.result).toEqual(result.start);

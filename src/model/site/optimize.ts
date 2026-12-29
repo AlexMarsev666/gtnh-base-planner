@@ -48,6 +48,8 @@ export interface OptimizeOptions extends Pick<AnnealOptions, 'iterations' | 'now
   refineRuns?: number;
   /** Start temperature of a polish run (see `AnnealOptions.heat`). Default `DEFAULT_REFINE_HEAT`. */
   refineHeat?: number;
+  /** Maximum distinct routed candidates, excluding the original. Fixed by plan size, not elapsed time. */
+  evaluations?: number;
 }
 
 export const DEFAULT_SEEDS = 4;
@@ -180,11 +182,14 @@ export function* optimizeSteps(
   scores.set(layoutKey(site.groups), start);
   let best = { groups: site.groups, score: start };
   const interrupted = Symbol('search deadline');
+  const completed = Symbol('routing quota');
+  const evaluations = opts.evaluations ?? optimizationBudget(site).evaluations;
   const route = (groups: SiteGroup[]): LayoutScore => {
     if (used() >= budget) throw interrupted;
     const key = layoutKey(groups);
     let score = scores.get(key);
     if (!score) {
+      if (scores.size - 1 >= evaluations) throw completed;
       const built = builder({ ...site, groups }, { pipes: true, cables: true, below, keepCache: true });
       score = scoreBuild(built);
       if (addsLayoutViolations(measured, built) || score.unconnected > start.unconnected)
@@ -252,8 +257,8 @@ export function* optimizeSteps(
       }
     }
   } catch (err) {
-    if (err !== interrupted) throw err;
-    return unchanged(scores.size - 1);
+    if (err === interrupted) return unchanged(scores.size - 1);
+    if (err !== completed) throw err;
   }
 
   const improved = best.groups !== site.groups;
@@ -300,6 +305,8 @@ export function optimizationBudget(site: SiteState) {
   return {
     iterations: defaultIterations(groups),
     refineSteps: Math.min(96, 12 + 4 * groups),
+    // A full routing grows with both groups and links. Keep its work bounded while cheap proposals grow.
+    evaluations: Math.max(8, Math.min(96, Math.floor(1200 / Math.max(1, groups + site.links.length)))),
     budgetMs: Math.min(120000, Math.max(DEFAULT_BUDGET_MS, 1000 * groups + 250 * site.links.length)),
   };
 }
