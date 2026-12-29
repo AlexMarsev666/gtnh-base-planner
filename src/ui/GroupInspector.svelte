@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef } from '../data/generic';
+  import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef, groupLabel } from '../data/generic';
   import { t } from '../i18n/en';
   import type { PlacedGroup } from '../model/site/buildTypes';
   import { IO_KINDS } from '../model/site/group';
@@ -41,7 +41,9 @@
   let { group, placed, onreplace }: Props = $props();
 
   const def = $derived(getSiteDef(group.multiblockId));
-  const name = $derived(group.label ?? def?.name ?? group.multiblockId);
+  const name = $derived(groupLabel(group, def));
+  /** The machine's own name with its tier, ignoring a label given to the group. */
+  const machineName = $derived(groupLabel({ ...group, label: undefined }, def));
   const units = $derived(placed?.units.length ?? group.count);
   const extraKinds = $derived(def ? hatchKindsOf(def).filter((k) => !IO_KINDS.includes(k)) : []);
   /** Multiblocks along x, layers, z as packed (from the placed units). */
@@ -119,14 +121,14 @@
         class="field text"
         type="text"
         value={group.label ?? ''}
-        placeholder={def?.name ?? ''}
+        placeholder={machineName}
         aria-label={t.site.label}
         data-testid="site-group-label"
         onchange={(e) => patch({ label: e.currentTarget.value.trim() || null })}
       />
     </label>
     <div class="row">
-      <span class="value">{def?.name ?? group.multiblockId}</span>
+      <span class="value">{machineName}</span>
       <button class="link" aria-expanded={replacing} onclick={() => (replacing = !replacing)}
         >{t.site.replace}</button
       >

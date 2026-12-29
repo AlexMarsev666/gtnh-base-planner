@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { multiblockLabel } from '../data/catalog';
   import { t } from '../i18n/en';
   import type { MultiblockDef } from '../model/multiblock/types';
   import { plan } from '../state/store';
@@ -35,9 +36,8 @@
       aria-haspopup="dialog"
       onclick={ontogglepicker}
     >
-      {def?.name ?? $plan.multiblockId}
+      {def ? multiblockLabel(def) : $plan.multiblockId}
     </button>
-    {#if def?.tier}<span class="tier">{def.tier}</span>{/if}
     {#if def?.generated}<span class="unverified" title={t.generatedHint} data-testid="unverified"
         >{t.generatedTag}</span
       >{/if}
@@ -124,9 +124,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .tier {
-    white-space: nowrap;
   }
   .unverified {
     white-space: nowrap;

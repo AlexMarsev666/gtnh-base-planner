@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, getSiteDef } from '../data/generic';
+  import { PLACEHOLDER_ID, SINGLE_BLOCK_ID, groupLabel } from '../data/generic';
   import { t } from '../i18n/en';
   import type { Endpoint, ResourceKind } from '../model/site/types';
   import { MAX_CORRIDOR, SITE_MAX_SIZE, SITE_MIN_SIZE } from '../share/siteCodec';
@@ -40,8 +40,7 @@
 
   function groupName(id: string): string {
     const g = $site.groups.find((x) => x.id === id);
-    if (!g) return id;
-    return g.label ?? getSiteDef(g.multiblockId)?.name ?? g.multiblockId;
+    return g ? groupLabel(g) : id;
   }
   function resName(key: string): string {
     return $site.resources[key]?.name ?? key;

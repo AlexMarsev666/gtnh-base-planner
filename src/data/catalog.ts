@@ -11,4 +11,9 @@ export function getMultiblock(id: string): MultiblockDef | undefined {
   return catalog.find((d) => d.id === id);
 }
 
+/** A multiblock's display name, with its tier when it has one: "Coke Oven (Steam)". */
+export function multiblockLabel(def: Pick<MultiblockDef, 'name' | 'tier'>): string {
+  return def.tier ? `${def.name} (${def.tier})` : def.name;
+}
+
 export const DEFAULT_MULTIBLOCK_ID = 'coke-oven';

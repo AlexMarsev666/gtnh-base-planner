@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getSiteDef } from '../data/generic';
+  import { groupLabel } from '../data/generic';
   import { t } from '../i18n/en';
   import { site, siteGroup, siteNet } from '../state/site';
   import { siteBuild, siteBusy } from './sitePipeline';
@@ -39,7 +39,7 @@
     }
     const g = build.groups.find((x) => x.group.id === $siteGroup);
     if (g) {
-      const name = g.group.label ?? g.def?.name ?? getSiteDef(g.group.multiblockId)?.name ?? g.group.id;
+      const name = groupLabel(g.group, g.def);
       const src = g.group.source
         ? [g.group.source.name, g.group.source.tier].filter(Boolean).join(' · ')
         : undefined;

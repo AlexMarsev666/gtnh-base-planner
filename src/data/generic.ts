@@ -1,4 +1,5 @@
 import type { MultiblockDef } from '../model/multiblock/types';
+import type { SiteGroup } from '../model/site/types';
 import { catalog, getMultiblock } from './catalog';
 
 /**
@@ -70,4 +71,19 @@ export const siteDefs: readonly MultiblockDef[] = [...catalog, ...GENERIC];
 
 export function isSingleBlock(def: MultiblockDef): boolean {
   return def.id === SINGLE_BLOCK_ID;
+}
+
+/**
+ * A site group's display name: its own label or the multiblock's name, followed by its tier when
+ * either the imported plan or the catalog has one: "Coke Oven (Steam)", "Electric Blast Furnace (HV)".
+ */
+export function groupLabel(
+  group: SiteGroup,
+  def: MultiblockDef | undefined = getSiteDef(group.multiblockId),
+): string {
+  const base = group.label ?? def?.name ?? group.multiblockId;
+  const tier = group.source?.tier ?? def?.tier;
+  if (!tier) return base;
+  const suffix = ` (${tier})`;
+  return base.endsWith(suffix) ? base : base + suffix;
 }

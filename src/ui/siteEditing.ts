@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import { getSiteDef } from '../data/generic';
+import { groupLabel } from '../data/generic';
 import { t } from '../i18n/en';
 import type { SiteState } from '../model/site/types';
 import type { Vec3 } from '../model/core/types';
@@ -113,7 +113,7 @@ function selectedId(): string | null {
 
 export function groupName(id: string): string {
   const g = get(site).groups.find((x) => x.id === id);
-  return g?.label ?? (g && getSiteDef(g.multiblockId)?.name) ?? id;
+  return g ? groupLabel(g) : id;
 }
 
 function selectedPortId(): string | null {

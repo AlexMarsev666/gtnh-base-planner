@@ -37,7 +37,7 @@ test('top bar, picker, count and settings', async ({ page }) => {
   await page.screenshot({ path: 'e2e/screenshots/ui-picker.png' });
   await picker
     .getByTestId('picker-item')
-    .filter({ has: page.getByText('Coke Oven', { exact: true }) })
+    .filter({ has: page.getByText('Coke Oven (Steam)', { exact: true }) })
     .click();
   await expect(picker).toBeHidden();
   await expect(name).toHaveText(/coke oven/i);

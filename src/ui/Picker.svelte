@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { catalog } from '../data/catalog';
+  import { catalog, multiblockLabel } from '../data/catalog';
   import type { MultiblockDef } from '../model/multiblock/types';
   import { t } from '../i18n/en';
   import { cachedIconFaces, matchesQuery } from './catalogView';
@@ -15,9 +15,9 @@
   let query = $state('');
   const items = $derived(catalog.filter((d) => matchesQuery(d, query)));
 
-  /** Tier, wall-share and "converted from the GT sources" tags under a tile's name. */
+  /** Wall-share and "converted from the GT sources" tags under a tile's name. */
   function tags(def: MultiblockDef): string[] {
-    return [def.tier, def.wallshare ? t.wallshareTag : '', def.generated ? t.generatedTag : ''].filter(
+    return [def.wallshare ? t.wallshareTag : '', def.generated ? t.generatedTag : ''].filter(
       (x): x is string => !!x,
     );
   }
@@ -56,7 +56,7 @@
             onclick={() => onselect(def.id)}
           >
             <canvas class="cube" aria-hidden="true" use:blockIcon={cachedIconFaces(def)}></canvas>
-            <span class="label">{def.name}</span>
+            <span class="label">{multiblockLabel(def)}</span>
             <span class="meta">
               {#each tags(def) as tag, i (tag)}{#if i > 0}<span class="dot">{t.separator}</span
                   >{/if}{tag}{/each}

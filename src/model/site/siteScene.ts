@@ -1,4 +1,4 @@
-import { isSingleBlock } from '../../data/generic';
+import { groupLabel, isSingleBlock } from '../../data/generic';
 import { singleMachineBlockId } from '../../data/single-machines';
 import { DEFAULT_HATCH_COLORS } from '../colors';
 import { key } from '../geometry';
@@ -129,7 +129,7 @@ export function buildSiteScene(
   const labels: NonNullable<SceneModel['labels']> = [];
   for (const pg of groups) {
     if (!pg.def) continue;
-    const name = pg.group.label ?? pg.def.name;
+    const name = groupLabel(pg.group, pg.def);
     const cx = (pg.min[0] + pg.max[0]) / 2;
     const cz = (pg.min[2] + pg.max[2]) / 2;
     const n = pg.units.length;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { get } from 'svelte/store';
-  import { catalog } from '../data/catalog';
+  import { catalog, multiblockLabel } from '../data/catalog';
   import { t } from '../i18n/en';
   import {
     ImportError,
@@ -230,7 +230,9 @@
                   <option value="port">{t.importer.port}</option>
                   <option value="skip">{t.importer.skip}</option>
                   <optgroup label={t.site.groups}>
-                    {#each listed(r.node.id) as d (d.id)}<option value={`mb:${d.id}`}>{d.name}</option>{/each}
+                    {#each listed(r.node.id) as d (d.id)}<option value={`mb:${d.id}`}
+                        >{multiblockLabel(d)}</option
+                      >{/each}
                   </optgroup>
                 </select>
               </td>
