@@ -1,6 +1,8 @@
 # Plan: GTNH Planner integration and multi-machine sites
 
-Status: milestones 1–6 are implemented (see "What was built" at the end). Milestone 7 waits on GTNH Planner.
+This document records the original integration plan and the export format observed in September 2026.
+Sections 1–9 include proposals and historical API observations. For current controls, see the
+[template guide](../README.md#templates). The app imports exported JSON files and pasted JSON.
 
 Goal: take a production chain from [GTNH Planner](https://gtnhplanner.com) (a flowchart of recipes, machine
 counts and item/fluid flows), turn every recipe node into a group of our multiblocks, place the groups on a
@@ -204,11 +206,10 @@ Today: `plan → packUnits → placeHatches → computeWallStats → routePipes 
   a Cloudflare Worker) would work too. It is not recommended: it adds a server and breaks the "no server"
   statement in the README.
 
-- **C. "Open in 3D" from their site (optional, needs them).** They link to
-  `https://gtnh-wallshare-planner.pages.dev/#gtnh=<planId>`, or pass the JSON through `postMessage`.
+- **C. "Open in 3D" from their site (proposal).** This would require an agreed link format
+  or a way to pass the JSON through `postMessage`.
 
-B and C send a request to a third party, so they only run on a user action, and we document them in the
-README's Privacy section. We do not hotlink their item icons: we use colour swatches.
+Only A is implemented. Optional icon requests are described in [Privacy](../README.md#privacy).
 
 ## 8. Milestones
 
@@ -244,24 +245,19 @@ Milestones 1–6, with these choices where the plan left a question open or the 
 - **A separate site format instead of `PlanState` v2.** The single-machine view, its links (`#p=`) and saved
   plans are untouched. A site is its own state (`src/model/site/types.ts`), validated by
   `src/share/siteCodec.ts`, saved under `gtnh-planner:site:v1` and shared as `#s=`. The top bar switches between
-  MACHINE and SITE, and SETTINGS → ADD TO SITE turns the current plan into a group.
-- **Site size** is configurable (8–128 per side), 30 × 30 by default, with a corridor setting (default 2). There
-  is no height limit; pipes may pass up to 3 blocks above the tallest group.
-- **Groups do not share walls with other groups** (overlaps are reported). Groups share walls inside themselves
-  as before.
+  Machine and Template. Settings → Add to template turns the current plan into a group.
+- **Site size** is configurable from 8 to 256 blocks per side, with a default of 30 × 30.
+- **Groups can share compatible casing blocks** unless either group uses Separate.
 - **Items travel in pipes** like fluids; there is no ME mode yet.
-- **Routing** (`src/model/site/router.ts`) is net-based: one net per resource and connected set of links, grown
-  as a bend-priced shortest-path tree, then up to four rounds of rip-up and negotiated rerouting (contested
-  cells get more expensive). On the test chain every terminal connects in about 120 ms; the rare leftovers are
-  listed under PROBLEMS.
-- **Moving groups** is done with the arrow keys, R and the X/Z fields rather than by dragging in 3D.
-- **Ports** are placed automatically on the west (inputs) and east (outputs) edges, next to the groups they
-  serve; the format keeps an optional explicit position for later.
+- **Routing** builds one network per resource and connected set of links. The [router](../src/model/site/router.ts)
+  accounts for bends and retries contested paths within a work budget. Problems lists unconnected terminals.
+- **Moving groups** works by dragging in 3D, using the arrow keys or entering coordinates in Placement.
+- **Ports** can be placed manually. Automatic placement considers all four edges, favouring the west for
+  inputs and the east for outputs.
 - **Rates** come only from GTNH Planner edges (shown in the link list and the bottom line); they are not
   recomputed from recipes.
-- **Icons**: item and fluid icons come from the export's `iconPath` and are loaded from gtnhplanner.com in the
-  HTML parts of the site view (they can be switched off). They cannot be drawn in 3D: the site sends no CORS
-  headers, and WebGL refuses cross-origin images.
+- **Icons** use validated `iconPath` values from the export. The interface loads images from gtnhplanner.com
+  when Icons is enabled. The 3D view uses resource colours.
 - **Block textures**: the site stand-ins and ports have GT5-Unofficial textures too (hazard-striped placeholder
   casing; Super Chest, Super Tank and energy-output fronts on the ports), as do the Assembly Line casing and the
   solenoid coil, which were flat before.
