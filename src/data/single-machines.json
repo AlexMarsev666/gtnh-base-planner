@@ -398,6 +398,14 @@
     "tiers": ["LV", "IV"]
   },
   {
+    "id": "super-chest",
+    "name": "Super Chest",
+    "tile": "OVERLAY_SCHEST",
+    "names": ["super chest", "chest"],
+    "base": "hv",
+    "tiers": ["LV", "IV"]
+  },
+  {
     "id": "transformer",
     "name": "Transformer",
     "sprite": "iconsets/OVERLAY_ENERGY_IN_HV",

@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { blockInfo } from '../data/blocks';
+  import { getSingleMachine, singleMachineTiers } from '../data/single-machines';
   import { t } from '../i18n/en';
+  import { TIERS } from '../model/core/types';
   import type { SitePort } from '../model/site/types';
   import { site, sitePort } from '../state/site';
   import NumberStepper from './NumberStepper.svelte';
   import ResourceIcon from './ResourceIcon.svelte';
   import SelectRow from './SelectRow.svelte';
   import ToggleRow from './ToggleRow.svelte';
-  import { updateSite, withResourceColor } from './siteActions';
+  import { updateSite, withResourceColor, withResourceKind } from './siteActions';
   import {
     autoPlaceSelectedPort,
     frameSelected,
@@ -14,10 +17,11 @@
     removeSelected,
     setSelectedPortCell,
   } from './siteEditing';
+  import { matchMachines, tierChoices } from './siteInspect';
   import { resName } from './siteNames';
   import { siteBuildInView } from './sitePipeline';
 
-  /** The selected boundary port: its resource, direction, void flag, placement and removal. */
+  /** The selected boundary port: its resource, direction, block look, void flag, placement and removal. */
   interface Props {
     port: SitePort;
   }
@@ -31,9 +35,38 @@
     { value: 'in', label: t.site.portIn },
     { value: 'out', label: t.site.portOut },
   ];
+  const kindOptions = (['item', 'fluid', 'power'] as const).map((kind) => ({
+    value: kind,
+    label: t.site.kinds[kind],
+  }));
+  let pickingMachine = $state(false);
+  let machineQuery = $state('');
+  const machine = $derived(port.machine ? getSingleMachine(port.machine) : undefined);
+  const matches = $derived(matchMachines(machineQuery));
+  const blockName = $derived(
+    machine?.name ?? (res ? blockInfo(`site.port.${res.kind}`).name : t.site.machineTypeAny),
+  );
+  const tierOptions = $derived(
+    tierChoices(machine ? singleMachineTiers(machine.id) : [], port.tier, {
+      any: t.site.tierAny,
+      notAllowed: t.notAllowed,
+    }),
+  );
 
   function setDir(v: string) {
     if (v === 'in' || v === 'out') patchPort(port.id, { dir: v });
+  }
+  function setKind(v: string) {
+    if (v === 'item' || v === 'fluid' || v === 'power')
+      updateSite((s) => withResourceKind(s, port.resource, v));
+  }
+  function chooseMachine(id: string | null) {
+    pickingMachine = false;
+    machineQuery = '';
+    patchPort(port.id, { machine: id });
+  }
+  function setTier(v: string) {
+    patchPort(port.id, { tier: TIERS.find((x) => x === v) ?? null });
   }
   function commitCell(axis: 0 | 1, text: string) {
     const n = Number(text.trim());
@@ -65,6 +98,66 @@
       onchange={setDir}
     />
     {#if res}
+      <SelectRow
+        label={t.site.kind}
+        value={res.kind}
+        options={kindOptions}
+        testid="site-port-kind"
+        onchange={setKind}
+      />
+      <li class="row type">
+        <span
+          >{t.site.machineType}
+          <span class="value" data-testid="site-port-machine-name">{blockName}</span></span
+        >
+        <button
+          class="btn small"
+          aria-expanded={pickingMachine}
+          data-testid="site-port-machine-toggle"
+          onclick={() => (pickingMachine = !pickingMachine)}>{t.site.replace}</button
+        >
+      </li>
+      {#if pickingMachine}
+        <li class="picker">
+          <input
+            class="field search"
+            type="search"
+            placeholder={t.site.machineSearch}
+            aria-label={t.site.machineSearch}
+            autocomplete="off"
+            spellcheck="false"
+            data-testid="site-port-machine-search"
+            bind:value={machineQuery}
+          />
+          <ul class="list" data-testid="site-port-machine-list">
+            {#if !machineQuery.trim()}
+              <li>
+                <button class="link" class:active={!port.machine} onclick={() => chooseMachine(null)}
+                  >{t.site.portBlockDefault}</button
+                >
+              </li>
+            {/if}
+            {#each matches as m (m.id)}
+              <li>
+                <button class="link" class:active={m.id === port.machine} onclick={() => chooseMachine(m.id)}
+                  >{m.name}</button
+                >
+              </li>
+            {:else}
+              <li class="hint">{t.site.machineNone}</li>
+            {/each}
+          </ul>
+        </li>
+      {/if}
+      {#if machine}
+        <SelectRow
+          label={t.site.tier}
+          value={port.tier ?? ''}
+          options={tierOptions}
+          testid="site-port-tier"
+          onchange={setTier}
+        />
+      {/if}
       <li class="row">
         <span>{t.site.linkColor}</span>
         <span class="swatch" style:background={res.color}>
@@ -175,6 +268,24 @@
     align-items: center;
     gap: 12px;
     min-height: 26px;
+  }
+  .type {
+    justify-content: space-between;
+  }
+  .picker {
+    padding: 4px 0 6px;
+  }
+  .search {
+    width: 100%;
+    text-align: left;
+    margin: 0 0 4px;
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 180px;
+    overflow-y: auto;
   }
   .swatch {
     position: relative;

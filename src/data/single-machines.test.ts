@@ -48,6 +48,8 @@ describe('single-block machine looks', () => {
     expect(singleMachineForName('Macerator')?.id).toBe('macerator');
     expect(singleMachineForName(' Tank ')?.id).toBe('tank');
     expect(singleMachineForName('Gas Turbine')?.id).toBe('generator');
+    expect(singleMachineForName('Super Chest')?.id).toBe('super-chest');
+    expect(singleMachineForName('Chest')?.id).toBe('super-chest');
     expect(singleMachineForName('Wire Mill')?.id).toBe('wiremill');
     expect(singleMachineForName('Nothing Like It')).toBeUndefined();
     expect(getSingleMachine('macerator')?.name).toBe('Macerator');
@@ -91,6 +93,7 @@ describe('single-block machine tiers', () => {
     expect(singleMachineTiers('packager').at(-1)).toBe('UV');
     expect(singleMachineTiers('rock-breaker')).toEqual(['LV', 'MV', 'HV', 'EV', 'IV']);
     expect(singleMachineTiers('tank').at(-1)).toBe('IV');
+    expect(singleMachineTiers('super-chest')).toEqual(['LV', 'MV', 'HV', 'EV', 'IV']);
     expect(singleMachineTiers('nope')).toEqual([]);
   });
 

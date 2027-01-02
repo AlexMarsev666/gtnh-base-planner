@@ -339,6 +339,11 @@ function validatePort(value: unknown, index: number): SitePort {
   if (pos !== undefined && pos !== null) port.pos = expectPair(pos, `${what} position`, 0, SITE_MAX_SIZE - 1);
   const isVoid = field(obj, 'void');
   if (isVoid === true && dir === 'out') port.void = true;
+  const machine = field(obj, 'machine');
+  // A look this version does not know (a newer list) is left out rather than refused: it is only cosmetic.
+  if (typeof machine === 'string' && getSingleMachine(machine)) port.machine = machine;
+  const tier = field(obj, 'tier');
+  if (tier !== undefined && tier !== null) port.tier = expectTier(tier, `${what} tier`);
   return port;
 }
 

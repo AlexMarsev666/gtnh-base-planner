@@ -1,8 +1,12 @@
+import { getSingleMachine } from '../data/single-machines';
 import { fallbackColor } from '../import/gtnhplanner';
+import type { Tier } from '../model/core/types';
 import type { Endpoint, ResourceKind, SitePort, SiteState } from '../model/site/types';
 import { MAX_LINKS, MAX_PORTS } from '../share/siteCodec';
 import { COLOR_RE } from '../share/validation';
 import { clampInt, nextId, pruned, disconnect } from './siteGraph';
+
+const RESOURCE_KINDS: readonly ResourceKind[] = ['item', 'fluid', 'power'];
 
 /** One end of a new link: a group, or a boundary port (created on demand, one per direction and resource). */
 export type LinkEnd = { group: string } | { port: true };
@@ -42,12 +46,16 @@ export interface PortPatch {
   dir?: SitePort['dir'];
   /** An output port that destroys what it gets; ignored on an input. */
   void?: boolean;
+  /** Single-block machine look; null returns to the resource kind's port block. */
+  machine?: string | null;
+  /** Tier of the machine look; null clears it. */
+  tier?: Tier | null;
 }
 
 /**
  * Change a boundary port. Turning the port around swaps the ends of every link that touches it, so an
  * input that fed groups becomes an output they feed (and the other way round), and the template stays
- * valid. `void` exists only on output ports.
+ * valid. `void` exists only on output ports. The machine look is cosmetic; clearing it also clears its tier.
  */
 export function withPortPatched(s: SiteState, id: string, patch: PortPatch): SiteState {
   const port = s.ports.find((p) => p.id === id);
@@ -59,9 +67,20 @@ export function withPortPatched(s: SiteState, id: string, patch: PortPatch): Sit
     if (patch.void) next.void = true;
     else delete next.void;
   }
+  if (patch.machine !== undefined) {
+    if (patch.machine === null) {
+      delete next.machine;
+      delete next.tier;
+    } else if (getSingleMachine(patch.machine)) next.machine = patch.machine;
+  }
+  if (patch.tier !== undefined && next.machine) {
+    if (patch.tier === null) delete next.tier;
+    else next.tier = patch.tier;
+  }
   const dirChanged = next.dir !== port.dir;
-  const voidChanged = !!next.void !== !!port.void;
-  if (!dirChanged && !voidChanged) return s;
+  const changed =
+    dirChanged || !!next.void !== !!port.void || next.machine !== port.machine || next.tier !== port.tier;
+  if (!changed) return s;
   const touches = (e: Endpoint) => 'port' in e && e.port === id;
   const links = dirChanged
     ? s.links.map((l) => (touches(l.from) || touches(l.to) ? { ...l, from: l.to, to: l.from } : l))
@@ -152,4 +171,14 @@ export function withResourceColor(s: SiteState, key: string, color: string): Sit
   const r = s.resources[key];
   if (!r || !COLOR_RE.test(color)) return s;
   return { ...s, resources: { ...s.resources, [key]: { ...r, color: color.toLowerCase() } } };
+}
+
+/**
+ * Change a resource's kind (item, fluid or power), which decides the port block and the hatches that carry
+ * it. The resource key stays the same so every link, port and hatch assignment keeps pointing at it.
+ */
+export function withResourceKind(s: SiteState, key: string, kind: ResourceKind): SiteState {
+  const r = s.resources[key];
+  if (!r || r.kind === kind || !RESOURCE_KINDS.includes(kind)) return s;
+  return { ...s, resources: { ...s.resources, [key]: { ...r, kind } } };
 }

@@ -245,6 +245,7 @@ export const site = {
   machineTypeAny: 'Plain machine',
   machineSearch: 'Search machine types',
   machineNone: 'No machine type matches.',
+  portBlockDefault: 'Default port block',
   transformer: 'Transformer',
   step: 'Direction',
   stepDown: 'Step down',

@@ -3637,6 +3637,12 @@
       "bottom": "MACHINE_LV_BOTTOM",
       "front": "SINGLE_SIFTER"
     },
+    "site.machine.super-chest": {
+      "side": "MACHINE_HV_SIDE",
+      "top": "MACHINE_HV_TOP",
+      "bottom": "MACHINE_HV_BOTTOM",
+      "front": "OVERLAY_SCHEST"
+    },
     "site.machine.tank": {
       "side": "MACHINE_HV_SIDE",
       "top": "MACHINE_HV_TOP",

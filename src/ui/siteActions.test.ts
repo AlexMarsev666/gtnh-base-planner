@@ -20,6 +20,7 @@ import {
   withPortPlaced,
   withPortRemoved,
   withResourceColor,
+  withResourceKind,
   withSiteSize,
 } from './siteActions';
 
@@ -250,6 +251,28 @@ describe('site actions', () => {
     expect(() => validateSiteState(removed)).not.toThrow();
   });
 
+  it('sets a port’s machine look and tier, and clears them back to the kind’s port block', () => {
+    let s = withGroupAdded(emptySite(), 'coke-oven');
+    s = withLinkAdded(s, { port: true }, { group: 'g1' }, { name: 'Oil', kind: 'fluid' });
+    const id = s.ports[0].id;
+    // Tier without a machine look is ignored.
+    expect(withPortPatched(s, id, { tier: 'HV' })).toBe(s);
+    let looked = withPortPatched(s, id, { machine: 'tank', tier: 'HV' });
+    expect(looked.ports[0]).toMatchObject({ machine: 'tank', tier: 'HV' });
+    expect(looked.links).toBe(s.links);
+    expect(() => validateSiteState(looked)).not.toThrow();
+    // An unknown look does not change anything.
+    expect(withPortPatched(looked, id, { machine: 'nope' })).toBe(looked);
+    // Turning the port keeps the look.
+    const turned = withPortPatched(looked, id, { dir: 'out' });
+    expect(turned.ports[0]).toMatchObject({ dir: 'out', machine: 'tank', tier: 'HV' });
+    const cleared = withPortPatched(looked, id, { machine: null });
+    expect(cleared.ports[0]).not.toHaveProperty('machine');
+    expect(cleared.ports[0]).not.toHaveProperty('tier');
+    expect(cleared.links).toBe(s.links);
+    expect(() => validateSiteState(cleared)).not.toThrow();
+  });
+
   it('clamps size and corridor, names and colours', () => {
     let s = withSiteSize(emptySite(), 2, 500);
     expect(s.size).toEqual([8, 256]);
@@ -266,6 +289,21 @@ describe('site actions', () => {
     );
     expect(withResourceColor(s, 'item:coke', '#ABCDEF').resources['item:coke'].color).toBe('#abcdef');
     expect(withResourceColor(s, 'item:coke', 'red')).toBe(s);
+  });
+
+  it('changes a resource kind without replacing the key its links, ports and assignments use', () => {
+    let s = withGroupAdded(emptySite(), 'coke-oven');
+    s = withLinkAdded(s, { port: true }, { group: 'g1' }, { name: 'Oil', kind: 'fluid' });
+    const key = 'fluid:oil';
+    const fluidPort = s.ports[0];
+    const changed = withResourceKind(s, key, 'item');
+    expect(changed.resources[key]).toMatchObject({ kind: 'item', name: 'Oil' });
+    expect(changed.links).toBe(s.links);
+    expect(changed.ports).toEqual([fluidPort]);
+    expect(() => validateSiteState(changed)).not.toThrow();
+    expect(withResourceKind(changed, key, 'item')).toBe(changed);
+    expect(withResourceKind(s, 'nope', 'item')).toBe(s);
+    expect(withResourceKind(s, key, 'nope' as never)).toBe(s);
   });
 });
 

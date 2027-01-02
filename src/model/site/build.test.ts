@@ -402,6 +402,30 @@ describe('buildSite', () => {
     ).toBe(true);
   });
 
+  it('draws a port with its resource kind’s block, or the single-block look it was given', () => {
+    const base = site({
+      groups: [group('ebf', 'electric-blast-furnace', [2, 2], { count: 1 })],
+      ports: [
+        { id: 'p1', dir: 'in', resource: 'fluid:o2' },
+        { id: 'p2', dir: 'out', resource: 'fluid:o2', machine: 'tank', tier: 'HV' },
+        { id: 'p3', dir: 'out', resource: 'item:dust', machine: 'macerator' },
+      ],
+      links: [
+        { id: 'l1', from: { port: 'p1' }, to: { group: 'ebf' }, resource: 'fluid:o2' },
+        { id: 'l2', from: { group: 'ebf' }, to: { port: 'p2' }, resource: 'fluid:o2' },
+        { id: 'l3', from: { group: 'ebf' }, to: { port: 'p3' }, resource: 'item:dust' },
+      ],
+    });
+    const b = createSiteBuilder()(base, { pipes: false, cables: false });
+    const blockOf = (id: string) => {
+      const cell = b.ports.find((p) => p.port.id === id)!.cell;
+      return b.scene.voxels.find((v) => key(v.pos) === key(cell))!.blockId;
+    };
+    expect(blockOf('p1')).toBe('site.port.fluid');
+    expect(blockOf('p2')).toBe('site.machine.tank@HV');
+    expect(blockOf('p3')).toBe('site.machine.macerator');
+  });
+
   it('stacks single-block machines in layers with room for pipes between them', () => {
     const flat = buildGroup(SINGLE_BLOCK_DEF, 12, { x: 4, y: 1, z: null }, [], {});
     const tall = buildGroup(SINGLE_BLOCK_DEF, 12, { x: 2, y: 3, z: null }, [], {});

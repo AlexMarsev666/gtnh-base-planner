@@ -75,11 +75,12 @@ export function buildSiteScene(
     const res = resourceOf(pp.port.resource);
     const k = key(pp.cell);
     if (voxelMap.has(k)) voxelMap.get(k)!.conflict = true;
-    // A port shows its front (chest, tank or energy output) towards the site, like a controller.
+    // A port shows its front (chest, tank or energy output) towards the site, like a controller; a chosen
+    // single-block machine look replaces that block.
     else
       voxelMap.set(k, {
         pos: pp.cell,
-        blockId: `site.port.${res.kind}`,
+        blockId: pp.port.machine ? singleMachineLook(pp.port.machine, pp.port.tier) : `site.port.${res.kind}`,
         kind: 'controller',
         facing: pp.faces[0],
         unitIds: [portUnitId(portIndex.get(pp.port.id) ?? 0)],

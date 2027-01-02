@@ -158,6 +158,13 @@ export interface SitePort {
   pos?: [number, number];
   /** An `out` port that destroys what it gets (trash can, void). */
   void?: boolean;
+  /**
+   * Single-block machine whose look the port uses (an id of `src/data/single-machines.json`); absent = the
+   * resource kind's port block (item chest, fluid tank or energy output).
+   */
+  machine?: string;
+  /** Tier of the port's machine look; absent = the machine's base look. */
+  tier?: Tier;
 }
 
 /** `classic` is the plain router, `neat` aligns and bundles runs; `depth` is how many layers below a build pipes may run. */

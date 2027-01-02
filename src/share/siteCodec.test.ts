@@ -82,6 +82,18 @@ describe('validateSiteState', () => {
     expect('machine' in validateSiteState(s).groups[2]).toBe(false);
   });
 
+  it('keeps a port’s machine look and tier, and drops a look it does not know', () => {
+    const s = sample();
+    s.ports[0].machine = 'tank';
+    s.ports[0].tier = 'HV';
+    const out = validateSiteState(s);
+    expect(out.ports[0]).toMatchObject({ machine: 'tank', tier: 'HV' });
+    expect(siteFromJson(siteToJson(out)).ports[0]).toMatchObject({ machine: 'tank', tier: 'HV' });
+    s.ports[0].machine = 'flux-capacitor';
+    const dropped = validateSiteState(s).ports[0];
+    expect('machine' in dropped).toBe(false);
+  });
+
   it('keeps the elevation of a group, and drops a zero one', () => {
     const s = sample();
     s.groups[0].elevation = 12;

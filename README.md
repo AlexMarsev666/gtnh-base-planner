@@ -134,7 +134,11 @@ The planner checks layout rules for the transcribed structure only. It is not a 
    hatches, and X, Z and height to place it exactly. Template inputs and outputs (the chests, tanks and energy
    blocks on the edge) move the same way: click one, then drag it or use the arrows; A gives it back to
    automatic placement, F frames it, Delete removes it (and the links that end at it), and the panel edits its
-   direction, colour, Void and X/Z. Ports stand on the ground, so they have no height. Ctrl+Z (or the Undo button in the top bar) undoes any
+   direction, resource kind (item, fluid or power, which also picks the port block: chest, tank or energy
+   output), its machine type (a single-block machine look such as Tank or Super Chest, with its tier; Default port block
+   returns to the kind's block), colour, Void and X/Z. A port's kind applies to its whole resource, so its
+   links and every port of that resource change with it while keeping the same resource key. The machine
+   look is cosmetic. Ports stand on the ground, so they have no height. Ctrl+Z (or the Undo button in the top bar) undoes any
    change to the template (Ctrl+Shift+Z or Ctrl+Y, or Redo, redoes it). Moving a group past an edge grows the template
    that way (and ARRANGE grows it when the chain does not fit). While you move or turn groups the pipes wait,
    shown faded, and are routed again a moment after you stop.
